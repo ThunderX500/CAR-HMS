@@ -8,10 +8,9 @@ plugins {
 group = "seg3x02"
 version = "0.0.1-SNAPSHOT"
 
+//TODO: review possible compatibility issue
 java {
-	toolchain {
-		languageVersion = JavaLanguageVersion.of(17)
-	}
+	
 }
 
 repositories {
