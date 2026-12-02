@@ -45,58 +45,14 @@ class HikeEventsFacade {
         requestedAt: SignUpTime,
     ): SignUpId = TODO("Not yet implemented")
 
-    fun listHikerSignUps(hiker: EmailAddress): List<Any> = TODO("Not yet implemented")
+    fun listHikerSignUps(hiker: EmailAddress): List<SignUpId> = TODO("Not yet implemented")
 
     fun cancelSignUp(
         hiker: EmailAddress,
         signUpId: SignUpId,
     ): SignUpStatus = TODO("Not yet implemented")
 
-    fun sendHikeReminder(hikeId: HikeEventId): List<EmailAddress> = TODO("Not yet implemented")
 
-    fun registerHiker(
-        invitationCode: String,
-        email: EmailAddress,
-        password: String,
-        firstName: String,
-        lastName: String,
-        phoneNumber: String,
-        homeAddress: String,
-        dateOfBirth: LocalDate,
-        emergencyContactName: String,
-        emergencyContactPhone: String,
-        skillLevel: Difficulty,
-        waiverAccepted: Boolean,
-        legalGuardianName: String? = null,
-    ): HikerRef = TODO("Not yet implemented")
 
-    fun viewHikerDetails(
-        hiker: EmailAddress,
-        requestedBy: ActorRef,
-    ): Any = TODO("Not yet implemented")
-
-    fun updateHikerInfo(
-        hiker: EmailAddress,
-        firstName: String? = null,
-        lastName: String? = null,
-        phoneNumber: String? = null,
-        homeAddress: String? = null,
-        emergencyContactName: String? = null,
-        emergencyContactPhone: String? = null,
-        skillLevel: Difficulty? = null,
-    ): HikerRef = TODO("Not yet implemented")
-
-    fun updateMembershipStatus(
-        hiker: EmailAddress,
-        membershipStatus: String,
-        updatedBy: ActorRef,
-    ): Any = TODO("Not yet implemented")
-
-    fun registerLeaderCertification(
-        hiker: EmailAddress,
-        certificateNumber: String,
-        validity: DateRange,
-        organizerLevel: Difficulty,
-        registeredBy: ActorRef,
-    ): OrganizerRef = TODO("Not yet implemented")
+    
 }
