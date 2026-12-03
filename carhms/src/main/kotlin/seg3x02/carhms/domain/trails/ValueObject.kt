@@ -2,6 +2,16 @@ package seg3x02.carhms.domain.trails
 
 import seg3x02.carhms.domain.hikeevents.Difficulty
 
+
+@JvmInline
+value class TrailId(val value: String) {
+    init {
+        require(value.isNotBlank()) { "HikeEventId cannot be blank" }
+    }
+
+    override fun toString(): String = value
+}
+
 data class TrailheadLocation(
     val description: String,
     val latitude: Double,
@@ -15,7 +25,7 @@ data class TrailheadLocation(
 }
 
 data class TrailSnapshot(
-    val trailId: String,
+    val trailId: TrailId,
     val name: String,
     val difficulty: Difficulty,
     val trailhead: TrailheadLocation,
@@ -25,3 +35,5 @@ data class TrailSnapshot(
         require(name.isNotBlank()) { "Trail name cannot be blank" }
     }
 }
+
+
