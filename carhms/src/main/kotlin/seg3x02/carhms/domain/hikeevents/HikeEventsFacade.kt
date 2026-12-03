@@ -1,8 +1,10 @@
 package seg3x02.carhms.domain.hikeevents
 
+import seg3x02.carhms.domain.trails.TrailSnapshot
 import java.time.LocalDate
 
-class HikeEventsFacade {
+class HikeEventsFacade(private val factory: HikeEventsFactory,
+                       private val repository: HikeEventRepository) {
 
     fun createHike(
         organizer: OrganizerRef,
@@ -12,7 +14,19 @@ class HikeEventsFacade {
         schedule: HikeSchedule,
         signUpWindow: SignUpWindow,
         capacity: HikeEventCapacity,
-    ): HikeEventId = TODO("Not yet implemented")
+    ): HikeEventId {
+        val hikeEvent = factory.createHike(
+            organizer,
+            title,
+            description,
+            trail,
+            schedule,
+            signUpWindow,
+            capacity,
+        )
+        repository.save(hikeEvent)
+        return hikeEvent.id
+    }
 
     fun closeHike(
         hikeId: HikeEventId,
@@ -51,8 +65,4 @@ class HikeEventsFacade {
         hiker: EmailAddress,
         signUpId: SignUpId,
     ): SignUpStatus = TODO("Not yet implemented")
-
-
-
-    
 }

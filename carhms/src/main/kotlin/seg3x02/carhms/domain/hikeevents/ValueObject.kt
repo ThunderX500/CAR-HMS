@@ -61,36 +61,13 @@ enum class Difficulty(val rank: Int, val label: String) {
     }
 }
 
-data class TrailheadLocation(
-    val description: String,
-    val latitude: Double,
-    val longitude: Double,
-) {
-    init {
-        require(description.isNotBlank()) { "Trailhead description cannot be blank" }
-        require(latitude in -90.0..90.0) { "Latitude out of range: $latitude" }
-        require(longitude in -180.0..180.0) { "Longitude out of range: $longitude" }
-    }
-}
-
-data class TrailSnapshot(
-    val trailId: String,
-    val name: String,
-    val difficulty: Difficulty,
-    val trailhead: TrailheadLocation,
-) {
-    init {
-        require(trailId.isNotBlank()) { "Trail id cannot be blank" }
-        require(name.isNotBlank()) { "Trail name cannot be blank" }
-    }
-}
 
 data class DateRange(val start: LocalDate, val end: LocalDate) {
-    init {
-        require(!end.isBefore(start)) { "Date range end cannot precede its start" }
-    }
+     init {
+         require(!end.isBefore(start)) { "Date range end cannot precede its start" }
+     }
 
-    operator fun contains(date: LocalDate): Boolean = !date.isBefore(start) && !date.isAfter(end)
+     operator fun contains(date: LocalDate): Boolean = !date.isBefore(start) && !date.isAfter(end)
 }
 
 data class HikeSchedule(
@@ -224,21 +201,22 @@ value class SignUpTime(val value: LocalDateTime) : Comparable<SignUpTime> {
     override fun toString(): String = value.toString()
 }
 
-@JvmInline
+
+ @JvmInline
 value class WaitlistPosition(val value: Int) : Comparable<WaitlistPosition> {
-    init {
-        require(value >= FIRST) { "Waitlist position starts at $FIRST" }
-    }
+     init {
+         require(value >= FIRST) { "Waitlist position starts at $FIRST" }
+     }
 
-    override fun compareTo(other: WaitlistPosition): Int = value.compareTo(other.value)
+     override fun compareTo(other: WaitlistPosition): Int = value.compareTo(other.value)
 
-    override fun toString(): String = value.toString()
+     override fun toString(): String = value.toString()
 
-    companion object {
-        const val FIRST = 1
+     companion object {
+         const val FIRST = 1
 
-        fun fromIndex(index: Int): WaitlistPosition = WaitlistPosition(index + FIRST)
-    }
+         fun fromIndex(index: Int): WaitlistPosition = WaitlistPosition(index + FIRST)
+     }
 }
 
 enum class ActorKind { USER, PROCESS }
