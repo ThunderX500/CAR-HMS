@@ -102,6 +102,8 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
         return status
     }
 
+    fun findBySignUpId(signUpId: SignUpId): HikeEvent? = repository.findBySignUpId(signUpId)
+
     private fun requireHike(hikeId: HikeEventId): HikeEvent =
         repository.findById(hikeId)
             ?: throw NoSuchElementException("Unknown hike event: $hikeId")

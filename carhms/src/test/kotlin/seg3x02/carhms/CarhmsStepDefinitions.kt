@@ -308,7 +308,7 @@ class CarhmsStepDefinitions {
         invitations = InvitationLedger()
         notifier = RecordingNotifier()
         weather = StubWeatherService()
-        commands = ContractUseCases(hikerFacade, hikeEventsFacade, hikerRepository, hikeEventRepository,
+        commands = ContractUseCases(hikerFacade, hikeEventsFacade,
             trailService, invitations, AdministratorService { isAdmin(it) }, notifier, weather, clock)
         fillerCount = 0
         lastResult = Result.success(null)
@@ -1780,7 +1780,11 @@ class CarhmsStepDefinitions {
         lastResult = runCatching {
             commands.registerLeaderCertification(RegisterLeaderCertificationQuery(
                 target.email.value, number, issuedOn, expiresOn, level, actorEmail))
-                .also { requestedCertification = it.certification }
+                .also {
+                    requestedCertification = LeaderCertification(CertificationNumber(number),
+                        CertificationValidity(issuedOn, expiresOn),
+                        requireNotNull(Difficulty.fromLabel(level)))
+                }
         }
     }
 

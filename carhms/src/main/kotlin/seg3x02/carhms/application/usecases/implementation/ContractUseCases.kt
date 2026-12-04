@@ -19,8 +19,6 @@ import java.time.LocalDateTime
 class ContractUseCases(
     private val hikers: HikerFacade,
     private val hikes: HikeEventsFacade,
-    private val hikerRepository: HikerRepository,
-    private val hikeRepository: HikeEventRepository,
     private val trails: TrailApplicationService,
     private val invitations: InvitationService,
     private val administrators: AdministratorService,
@@ -31,7 +29,7 @@ class ContractUseCases(
     RegisterHiker, SendHikeReminder, SignUpForHike, UpdateHiker {
 
     private fun hiker(email: String): Hiker =
-        hikerRepository.findByEmail(HikerEmail(email))
+        hikers.findByEmail(HikerEmail(email))
             ?: throw NoSuchElementException("Randonneur inconnu: $email")
 
     private fun hikerDifficulty(label: String): HikerDifficulty =
@@ -116,7 +114,7 @@ class ContractUseCases(
 
     override fun cancelSignUp(query: CancelSignUpQuery): SignUpStatus {
         val id = SignUpId(query.signUpId)
-        val hike = hikeRepository.findBySignUpId(id)
+        val hike = hikes.findBySignUpId(id)
             ?: throw NoSuchElementException("Inscription inconnue: $id")
         val first = hike.waitlist.firstOrNull { it.id != id }
         val status = hikes.cancelSignUp(EventEmail(query.hikerEmail), id)

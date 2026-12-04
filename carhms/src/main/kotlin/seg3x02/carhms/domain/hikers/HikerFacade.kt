@@ -77,6 +77,8 @@ class HikerFacade(private val factory: HikerFactory,
         return hiker
     }
 
+    fun findByEmail(email: EmailAddress): Hiker? = repository.findByEmail(email)
+
     private fun requireHiker(hikerId: HikerId): Hiker =
         repository.findById(hikerId)
             ?: throw NoSuchElementException("Unknown hiker: $hikerId")
