@@ -48,10 +48,10 @@ import seg3x02.carhms.domain.trails.HikingPermission
 import seg3x02.carhms.domain.trails.OpeningSeason
 import seg3x02.carhms.domain.trails.ParkingAvailability
 import seg3x02.carhms.domain.trails.Trail
-import seg3x02.carhms.domain.trails.TrailFacade
+import seg3x02.carhms.domain.trails.CcnTrailApi
 import seg3x02.carhms.domain.trails.TrailLocation
 import seg3x02.carhms.domain.trails.TrailName
-import seg3x02.carhms.domain.trails.TrailRepository
+import seg3x02.carhms.domain.trails.TrailApplicationService
 import seg3x02.carhms.domain.trails.TrailRoute
 import seg3x02.carhms.domain.trails.TrailSector
 import seg3x02.carhms.domain.trails.TrailSurface
@@ -126,17 +126,17 @@ class InMemoryHikeEventRepository : HikeEventRepository {
         events.values.filter { it.signUpsOf(hiker).isNotEmpty() }
 }
 
-class InMemoryTrailRepository : TrailRepository {
+class StubCcnTrailApi : CcnTrailApi {
 
     private val trails = LinkedHashMap<String, Trail>()
 
-    override fun save(trail: Trail) {
+    fun publish(trail: Trail) {
         trails[trail.name.normalized] = trail
     }
 
-    override fun findByName(name: TrailName): Trail? = trails[name.normalized]
+    override fun getAllTrails(): List<Trail> = trails.values.toList()
 
-    override fun findAll(): List<Trail> = trails.values.toList()
+    override fun getTrailByName(name: TrailName): Trail? = trails[name.normalized]
 }
 
 class InvitationLedger {
@@ -211,10 +211,10 @@ class CarhmsStepDefinitions {
     private lateinit var clock: MutableClock
     private lateinit var hikerRepository: InMemoryHikerRepository
     private lateinit var hikeEventRepository: InMemoryHikeEventRepository
-    private lateinit var trailRepository: InMemoryTrailRepository
+    private lateinit var trailApi: StubCcnTrailApi
     private lateinit var hikerFacade: HikerFacade
     private lateinit var hikeEventsFacade: HikeEventsFacade
-    private lateinit var trailFacade: TrailFacade
+    private lateinit var trailService: TrailApplicationService
     private lateinit var invitations: InvitationLedger
     private lateinit var notifier: RecordingNotifier
     private lateinit var weather: StubWeatherService
@@ -275,10 +275,10 @@ class CarhmsStepDefinitions {
         clock = MutableClock(FIXED_NOW.atZone(ZONE).toInstant(), ZONE)
         hikerRepository = InMemoryHikerRepository()
         hikeEventRepository = InMemoryHikeEventRepository()
-        trailRepository = InMemoryTrailRepository()
+        trailApi = StubCcnTrailApi()
         hikerFacade = HikerFacade(HikerFactory(), hikerRepository, clock)
         hikeEventsFacade = HikeEventsFacade(HikeEventsFactory(clock), hikeEventRepository, clock)
-        trailFacade = TrailFacade(trailRepository)
+        trailService = TrailApplicationService(trailApi)
         invitations = InvitationLedger()
         notifier = RecordingNotifier()
         weather = StubWeatherService()
@@ -358,12 +358,12 @@ class CarhmsStepDefinitions {
     fun trailPermitsHiking() {
         seedDefaultTrail()
         hikeTrailName = DEFAULT_TRAIL
-        assertTrue(trailRepository.findByName(TrailName(hikeTrailName))!!.permitsHiking)
+        assertTrue(trailApi.getTrailByName(TrailName(hikeTrailName))!!.permitsHiking)
     }
 
     @Given("la date de la randonnee se situe dans la saison d'ouverture du sentier")
     fun hikeDateWithinOpeningSeason() {
-        assertTrue(trailRepository.findByName(TrailName(hikeTrailName))!!.isOpenOn(hikeDate))
+        assertTrue(trailApi.getTrailByName(TrailName(hikeTrailName))!!.isOpenOn(hikeDate))
     }
 
     @Given("la date limite d'inscription ne precede pas de plus de deux semaines la date de la randonnee")
@@ -385,7 +385,7 @@ class CarhmsStepDefinitions {
     @Given("le sentier choisi ne figure pas dans les donnees publiees par la CCN")
     fun trailIsNotPublished() {
         hikeTrailName = UNKNOWN_TRAIL
-        assertNull(trailRepository.findByName(TrailName(hikeTrailName)))
+        assertNull(trailApi.getTrailByName(TrailName(hikeTrailName)))
     }
 
     @Given("la date de la randonnee se situe hors de la saison d'ouverture du sentier")
@@ -399,7 +399,7 @@ class CarhmsStepDefinitions {
         )
         hikeDate = LocalDate.of(clock.today().year, 7, 15)
         signUpDeadline = hikeDate.minusWeeks(1)
-        assertFalse(trailRepository.findByName(TrailName(hikeTrailName))!!.isOpenOn(hikeDate))
+        assertFalse(trailApi.getTrailByName(TrailName(hikeTrailName))!!.isOpenOn(hikeDate))
     }
 
     @Given("la date limite d'inscription precede de plus de deux semaines la date de la randonnee")
@@ -448,7 +448,7 @@ class CarhmsStepDefinitions {
 
     @Then("la difficulte de la randonnee est celle de son sentier publiee par la CCN")
     fun hikeDifficultyComesFromTrail() {
-        val published = trailRepository.findByName(TrailName(hikeTrailName))!!
+        val published = trailApi.getTrailByName(TrailName(hikeTrailName))!!
         assertEquals(published.difficulty, createdHike().trail.difficulty)
     }
 
@@ -1687,7 +1687,7 @@ class CarhmsStepDefinitions {
         lastResult = runCatching {
             val organizer = hikerRepository.findByEmail(HikerEmail(organizerEmail))
                 ?: throw NoSuchElementException("Organisateur inconnu: $organizerEmail")
-            val snapshot = trailFacade.snapshotForHikeOn(TrailName(hikeTrailName), hikeDate)
+            val snapshot = trailService.snapshotForHikeOn(hikeTrailName, hikeDate)
             check(organizer.isOrganizer) { "$organizerEmail n'est pas organisateur de randonnee" }
             val certification = organizer.certification!!
             check(certification.isValidOn(hikeDate)) {
@@ -1888,7 +1888,7 @@ class CarhmsStepDefinitions {
     }
 
     private fun seedDefaultTrail() {
-        if (trailRepository.findByName(TrailName(DEFAULT_TRAIL)) == null) {
+        if (trailApi.getTrailByName(TrailName(DEFAULT_TRAIL)) == null) {
             seedTrail(
                 DEFAULT_TRAIL,
                 EventDifficulty.MODERATE,
@@ -1904,22 +1904,19 @@ class CarhmsStepDefinitions {
         permission: HikingPermission,
         season: OpeningSeason,
     ) {
-        trailFacade.synchronizeFromCcn(
-            listOf(
-                Trail(
-                    id = trailFacade.nextTrailId(),
-                    name = TrailName(name),
-                    type = TrailType.FOOTPATH,
-                    surface = TrailSurface.NATURAL,
-                    difficulty = difficulty,
-                    openingSeason = season,
-                    location = TrailLocation(TrailSector("Gatineau"), TrailZone(name)),
-                    parking = ParkingAvailability.AVAILABLE,
-                    route = TrailRoute(5.4, 180, true),
-                    trailhead = TrailheadLocation("Stationnement du $name", 45.4705, -75.8375),
-                    hikingPermission = permission,
-                    publication = CcnPublication("CCN-$name", clock.today().minusMonths(1)),
-                ),
+        trailApi.publish(
+            Trail(
+                name = TrailName(name),
+                type = TrailType.FOOTPATH,
+                surface = TrailSurface.NATURAL,
+                difficulty = difficulty,
+                openingSeason = season,
+                location = TrailLocation(TrailSector("Gatineau"), TrailZone(name)),
+                parking = ParkingAvailability.AVAILABLE,
+                route = TrailRoute(5.4, 180, true),
+                trailhead = TrailheadLocation("Stationnement du $name", 45.4705, -75.8375),
+                hikingPermission = permission,
+                publication = CcnPublication("CCN-$name", clock.today().minusMonths(1)),
             ),
         )
     }
@@ -1932,7 +1929,7 @@ class CarhmsStepDefinitions {
         deadline: LocalDate = date.minusWeeks(1),
         requestedAt: LocalDateTime = LocalDateTime.now(clock),
     ): HikeEventId {
-        val snapshot = trailFacade.snapshotForHikeOn(TrailName(trailName), date)
+        val snapshot = trailService.snapshotForHikeOn(trailName, date)
         val hikeId = hikeEventsFacade.createHike(
             organizer = OrganizerRef(EventEmail(ORGANIZER_EMAIL), "Organisateur du club"),
             title = HikeTitle("Randonnee $trailName"),

@@ -5,15 +5,6 @@ import java.time.LocalDate
 import java.time.MonthDay
 
 @JvmInline
-value class TrailId(val value: String) {
-    init {
-        require(value.isNotBlank()) { "TrailId cannot be blank" }
-    }
-
-    override fun toString(): String = value
-}
-
-@JvmInline
 value class TrailName(val value: String) {
     init {
         require(value.isNotBlank()) { "Trail name cannot be blank" }
@@ -168,7 +159,6 @@ data class CcnPublication(val reference: String, val publishedOn: LocalDate) {
 }
 
 data class TrailSnapshot(
-    val trailId: TrailId,
     val name: String,
     val difficulty: Difficulty,
     val trailhead: TrailheadLocation,

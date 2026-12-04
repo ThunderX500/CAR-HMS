@@ -5,7 +5,6 @@ import java.time.LocalDate
 import java.time.MonthDay
 
 data class TrailDTO(
-    val trailId: String,
     val name: String,
     val type: String,
     val surface: String,
@@ -27,7 +26,6 @@ data class TrailDTO(
 )
 
 fun Trail.toDTO(): TrailDTO = TrailDTO(
-    trailId = id.value,
     name = name.value,
     type = type.label,
     surface = surface.label,
