@@ -1867,6 +1867,31 @@ class CarhmsStepDefinitions {
         }
     }
 
+    @Given("Des Trails data sont disponible pour recupérer")
+    fun ccnTrailDataIsAvailable() {
+        seedDefaultTrail()
+        seedTrail(SECOND_TRAIL, EventDifficulty.DIFFICULT, HikingPermission.PERMITTED, OpeningSeason.YEAR_ROUND)
+    }
+
+    @Then("Des Trails objects sont populer est Non valide")
+    fun ccnTrailObjectsArePopulated() {
+        val trails = trailService.getAllTrails()
+        assertTrue(trails.isNotEmpty(), "La CCN aurait du retourner des sentiers")
+        assertTrue(trails.all { it.name.isNotBlank() })
+        assertEquals(trails.map { it.name }.sortedBy { it.lowercase() }, trails.map { it.name })
+    }
+
+    @Given("Dest Trails data ne sont pas disponible pour recuoperer")
+    fun ccnTrailDataIsNotAvailable() {
+        assertTrue(trailApi.getAllTrails().isEmpty(), "La CCN ne doit contenir aucun sentier")
+    }
+
+    @Then("Un message d'erreur est renvouier")
+    fun ccnErrorMessageIsReturned() {
+        val trails = trailService.getAllTrails()
+        assertTrue(trails.isEmpty(), "La CCN ne devrait retourner aucun sentier")
+    }
+
     private fun runSearch() {
         listedHikes = hikeEventsFacade.searchHikes(searchTrailName, searchDate, searchDifficulty)
         lastQueryResult = listedHikes
