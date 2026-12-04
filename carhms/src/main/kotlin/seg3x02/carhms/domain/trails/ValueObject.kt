@@ -167,20 +167,6 @@ data class CcnPublication(val reference: String, val publishedOn: LocalDate) {
     override fun toString(): String = "$reference ($publishedOn)"
 }
 
-data class PublishedTrailData(
-    val name: TrailName,
-    val type: TrailType,
-    val surface: TrailSurface,
-    val difficulty: Difficulty,
-    val openingSeason: OpeningSeason,
-    val location: TrailLocation,
-    val parking: ParkingAvailability,
-    val route: TrailRoute,
-    val trailhead: TrailheadLocation,
-    val hikingPermission: HikingPermission,
-    val publication: CcnPublication,
-)
-
 data class TrailSnapshot(
     val trailId: TrailId,
     val name: String,

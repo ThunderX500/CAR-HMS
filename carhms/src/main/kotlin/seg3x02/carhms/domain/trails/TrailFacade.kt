@@ -5,7 +5,7 @@ import java.util.UUID
 
 class TrailFacade(private val repository: TrailRepository) {
 
-    fun synchronizeFromCcn(published: List<PublishedTrailData>): List<Trail> =
+    fun synchronizeFromCcn(published: List<Trail>): List<Trail> =
         published.mapNotNull { absorb(it) }
 
     fun listTrails(): List<Trail> = repository.findAll().sortedBy { it.name.normalized }
@@ -20,16 +20,16 @@ class TrailFacade(private val repository: TrailRepository) {
         return trail.snapshot()
     }
 
-    private fun absorb(data: PublishedTrailData): Trail? {
-        val held = repository.findByName(data.name)
-            ?: return Trail(nextTrailId(), data).also { repository.save(it) }
-        if (!held.isSupersededBy(data)) {
+    fun nextTrailId(): TrailId = TrailId(UUID.randomUUID().toString())
+
+    private fun absorb(candidate: Trail): Trail? {
+        val held = repository.findByName(candidate.name)
+            ?: return candidate.also { repository.save(it) }
+        if (!held.isSupersededBy(candidate)) {
             return null
         }
-        held.refresh(data)
+        held.refresh(candidate)
         repository.save(held)
         return held
     }
-
-    private fun nextTrailId(): TrailId = TrailId(UUID.randomUUID().toString())
 }

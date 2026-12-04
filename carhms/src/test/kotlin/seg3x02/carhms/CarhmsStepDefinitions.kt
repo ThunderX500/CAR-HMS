@@ -47,7 +47,6 @@ import seg3x02.carhms.domain.trails.CcnPublication
 import seg3x02.carhms.domain.trails.HikingPermission
 import seg3x02.carhms.domain.trails.OpeningSeason
 import seg3x02.carhms.domain.trails.ParkingAvailability
-import seg3x02.carhms.domain.trails.PublishedTrailData
 import seg3x02.carhms.domain.trails.Trail
 import seg3x02.carhms.domain.trails.TrailFacade
 import seg3x02.carhms.domain.trails.TrailLocation
@@ -1907,7 +1906,8 @@ class CarhmsStepDefinitions {
     ) {
         trailFacade.synchronizeFromCcn(
             listOf(
-                PublishedTrailData(
+                Trail(
+                    id = trailFacade.nextTrailId(),
                     name = TrailName(name),
                     type = TrailType.FOOTPATH,
                     surface = TrailSurface.NATURAL,

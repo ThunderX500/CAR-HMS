@@ -5,42 +5,50 @@ import java.time.LocalDate
 
 class Trail(
     val id: TrailId,
-    published: PublishedTrailData,
+    name: TrailName,
+    type: TrailType,
+    surface: TrailSurface,
+    difficulty: Difficulty,
+    openingSeason: OpeningSeason,
+    location: TrailLocation,
+    parking: ParkingAvailability,
+    route: TrailRoute,
+    trailhead: TrailheadLocation,
+    hikingPermission: HikingPermission,
+    publication: CcnPublication,
 ) {
-    private var record: PublishedTrailData = published
+    var name: TrailName = name
+        private set
 
-    val name: TrailName
-        get() = record.name
+    var type: TrailType = type
+        private set
 
-    val type: TrailType
-        get() = record.type
+    var surface: TrailSurface = surface
+        private set
 
-    val surface: TrailSurface
-        get() = record.surface
+    var difficulty: Difficulty = difficulty
+        private set
 
-    val difficulty: Difficulty
-        get() = record.difficulty
+    var openingSeason: OpeningSeason = openingSeason
+        private set
 
-    val openingSeason: OpeningSeason
-        get() = record.openingSeason
+    var location: TrailLocation = location
+        private set
 
-    val location: TrailLocation
-        get() = record.location
+    var parking: ParkingAvailability = parking
+        private set
 
-    val parking: ParkingAvailability
-        get() = record.parking
+    var route: TrailRoute = route
+        private set
 
-    val route: TrailRoute
-        get() = record.route
+    var trailhead: TrailheadLocation = trailhead
+        private set
 
-    val trailhead: TrailheadLocation
-        get() = record.trailhead
+    var hikingPermission: HikingPermission = hikingPermission
+        private set
 
-    val hikingPermission: HikingPermission
-        get() = record.hikingPermission
-
-    val publication: CcnPublication
-        get() = record.publication
+    var publication: CcnPublication = publication
+        private set
 
     val permitsHiking: Boolean
         get() = hikingPermission.isPermitted
@@ -49,16 +57,26 @@ class Trail(
 
     fun snapshot(): TrailSnapshot = TrailSnapshot(id, name.value, difficulty, trailhead)
 
-    fun isSupersededBy(data: PublishedTrailData): Boolean =
-        data.name.isSameAs(name) && data.publication.publishedOn.isAfter(publication.publishedOn)
+    fun isSupersededBy(other: Trail): Boolean =
+        other.name.isSameAs(name) && other.publication.publishedOn.isAfter(publication.publishedOn)
 
-    fun refresh(data: PublishedTrailData) {
-        require(data.name.isSameAs(name)) {
-            "Cannot refresh $name from the data published for ${data.name}"
+    fun refresh(other: Trail) {
+        require(other.name.isSameAs(name)) {
+            "Cannot refresh $name from the data published for ${other.name}"
         }
-        check(!data.publication.publishedOn.isBefore(publication.publishedOn)) {
-            "Publication ${data.publication} predates $publication"
+        check(!other.publication.publishedOn.isBefore(publication.publishedOn)) {
+            "Publication ${other.publication} predates $publication"
         }
-        record = data
+        name = other.name
+        type = other.type
+        surface = other.surface
+        difficulty = other.difficulty
+        openingSeason = other.openingSeason
+        location = other.location
+        parking = other.parking
+        route = other.route
+        trailhead = other.trailhead
+        hikingPermission = other.hikingPermission
+        publication = other.publication
     }
 }
