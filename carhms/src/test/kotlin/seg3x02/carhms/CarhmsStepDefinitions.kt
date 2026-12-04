@@ -1,9 +1,15 @@
 package seg3x02.carhms
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger as LogbackLogger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import io.cucumber.java.After
 import io.cucumber.java.Before
 import io.cucumber.java.en.Given
 import io.cucumber.java.en.Then
 import io.cucumber.java.en.When
+import org.slf4j.LoggerFactory
 import seg3x02.carhms.domain.hikeevents.ActorKind
 import seg3x02.carhms.domain.hikeevents.ActorRef
 import seg3x02.carhms.domain.hikeevents.CancellationRecord
@@ -126,6 +132,26 @@ class InMemoryHikeEventRepository : HikeEventRepository {
         events.values.filter { it.signUpsOf(hiker).isNotEmpty() }
 }
 
+class LogCapture(loggerName: String) {
+
+    private val logger = LoggerFactory.getLogger(loggerName) as LogbackLogger
+    private val appender = ListAppender<ILoggingEvent>()
+
+    fun attach() {
+        appender.list.clear()
+        appender.start()
+        logger.addAppender(appender)
+    }
+
+    fun detach() {
+        logger.detachAppender(appender)
+        appender.stop()
+    }
+
+    fun has(level: Level, fragment: String): Boolean =
+        appender.list.any { it.level == level && it.formattedMessage.contains(fragment) }
+}
+
 class StubCcnTrailApi : CcnTrailApi {
 
     private val trails = LinkedHashMap<String, Trail>()
@@ -215,6 +241,7 @@ class CarhmsStepDefinitions {
     private lateinit var hikerFacade: HikerFacade
     private lateinit var hikeEventsFacade: HikeEventsFacade
     private lateinit var trailService: TrailApplicationService
+    private lateinit var trailLogs: LogCapture
     private lateinit var invitations: InvitationLedger
     private lateinit var notifier: RecordingNotifier
     private lateinit var weather: StubWeatherService
@@ -267,6 +294,7 @@ class CarhmsStepDefinitions {
     private var expectedActiveSignUpIds: Set<String> = emptySet()
     private var expectedOpenHikeIds: Set<String> = emptySet()
     private var searchTrailName: String? = null
+    private var lookedUpTrailName = DEFAULT_TRAIL
     private var searchDate: LocalDate? = null
     private var searchDifficulty: EventDifficulty? = null
 
@@ -325,8 +353,16 @@ class CarhmsStepDefinitions {
         expectedActiveSignUpIds = emptySet()
         expectedOpenHikeIds = emptySet()
         searchTrailName = null
+        lookedUpTrailName = DEFAULT_TRAIL
         searchDate = null
         searchDifficulty = null
+        trailLogs = LogCapture(TRAIL_SERVICE_LOGGER)
+        trailLogs.attach()
+    }
+
+    @After
+    fun tearDownScenario() {
+        trailLogs.detach()
     }
 
     @Given("un organisateur de randonnee connecte a une certification valide a la date de la randonnee")
@@ -1688,6 +1724,7 @@ class CarhmsStepDefinitions {
             val organizer = hikerRepository.findByEmail(HikerEmail(organizerEmail))
                 ?: throw NoSuchElementException("Organisateur inconnu: $organizerEmail")
             val snapshot = trailService.snapshotForHikeOn(hikeTrailName, hikeDate)
+                ?: throw NoSuchElementException("Sentier indisponible: $hikeTrailName")
             check(organizer.isOrganizer) { "$organizerEmail n'est pas organisateur de randonnee" }
             val certification = organizer.certification!!
             check(certification.isValidOn(hikeDate)) {
@@ -1873,7 +1910,7 @@ class CarhmsStepDefinitions {
         seedTrail(SECOND_TRAIL, EventDifficulty.DIFFICULT, HikingPermission.PERMITTED, OpeningSeason.YEAR_ROUND)
     }
 
-    @Then("Des Trails objects sont populer est Non valide")
+    @Then("Des Trails objects sont populer est valide")
     fun ccnTrailObjectsArePopulated() {
         val trails = trailService.getAllTrails()
         assertTrue(trails.isNotEmpty(), "La CCN aurait du retourner des sentiers")
@@ -1886,10 +1923,135 @@ class CarhmsStepDefinitions {
         assertTrue(trailApi.getAllTrails().isEmpty(), "La CCN ne doit contenir aucun sentier")
     }
 
-    @Then("Un message d'erreur est renvouier")
-    fun ccnErrorMessageIsReturned() {
+    @Then("Un message de Warning est renvouier")
+    fun ccnWarningMessageIsReturned() {
         val trails = trailService.getAllTrails()
         assertTrue(trails.isEmpty(), "La CCN ne devrait retourner aucun sentier")
+        assertTrue(
+            trailLogs.has(Level.WARN, "returned no trails"),
+            "Un avertissement aurait du etre journalise",
+        )
+    }
+
+    @Given("Des Trails data correspondant a un nom sont disponible pour recup\u00e9rer")
+    fun ccnTrailDataForNameIsAvailable() {
+        seedDefaultTrail()
+        lookedUpTrailName = DEFAULT_TRAIL
+    }
+
+    @Then("Des Trails objects correspondant sont populer est  valide")
+    fun ccnMatchingTrailObjectIsPopulated() {
+        val trail = trailService.getTrailByName(lookedUpTrailName)
+        assertNotNull(trail, "Le sentier $lookedUpTrailName aurait du etre trouve")
+        assertEquals(lookedUpTrailName, trail.name)
+        assertTrue(trail.type.isNotBlank())
+        assertTrue(trail.trailheadDescription.isNotBlank())
+    }
+
+    @Given("Des Trails data ne sont pas disponible pour recuperer avec un nom")
+    fun ccnTrailDataForNameIsNotAvailable() {
+        lookedUpTrailName = UNKNOWN_TRAIL
+        assertNull(trailApi.getTrailByName(TrailName(lookedUpTrailName)))
+    }
+
+    @Then("Un message de Information est renvouier")
+    fun ccnInformationMessageIsReturned() {
+        assertNull(trailService.getTrailByName(lookedUpTrailName))
+        assertTrue(
+            trailLogs.has(Level.INFO, "No trail found"),
+            "Une information aurait du etre journalisee",
+        )
+    }
+
+    @Given("Des Trails snapshot sont disponible a un nom et un date")
+    fun trailSnapshotIsAvailableForNameAndDate() {
+        seedDefaultTrail()
+        hikeTrailName = DEFAULT_TRAIL
+        hikeDate = clock.today().plusMonths(1)
+    }
+
+    @Then("Des Trails sont retourner")
+    fun trailSnapshotIsReturned() {
+        val snapshot = trailService.snapshotForHikeOn(hikeTrailName, hikeDate)
+        assertNotNull(snapshot, "Un snapshot aurait du etre retourne")
+        assertEquals(hikeTrailName, snapshot.name)
+    }
+
+    @Given("Aucun sentier n'existe pour un nom donn\u00e9 et une date")
+    fun noTrailExistsForNameAndDate() {
+        hikeTrailName = UNKNOWN_TRAIL
+        hikeDate = clock.today().plusMonths(1)
+        assertNull(trailApi.getTrailByName(TrailName(hikeTrailName)))
+    }
+
+    @Then("Un message est journalis\u00e9 pour indiquer que le sentier est inconnu")
+    fun unknownTrailIsLogged() {
+        captureSnapshotForHike()
+        assertTrue(
+            trailLogs.has(Level.WARN, "Unknown trail"),
+            "Le sentier inconnu aurait du etre journalise",
+        )
+    }
+
+    @Given("Un sentier existe pour un nom donn\u00e9")
+    fun aTrailExistsForName() {
+        hikeTrailName = FORBIDDEN_TRAIL
+        hikeDate = clock.today().plusMonths(1)
+    }
+
+    @Given("La randonn\u00e9e n'est pas permise sur ce sentier")
+    fun hikingIsNotPermittedOnThatTrail() {
+        seedTrail(
+            hikeTrailName,
+            EventDifficulty.MODERATE,
+            HikingPermission.NOT_PERMITTED,
+            OpeningSeason.YEAR_ROUND,
+        )
+    }
+
+    @Then("Un message est journalis\u00e9 pour indiquer que la randonn\u00e9e n'est pas permise")
+    fun hikingNotPermittedIsLogged() {
+        captureSnapshotForHike()
+        assertTrue(
+            trailLogs.has(Level.WARN, "Hiking is not permitted"),
+            "L'interdiction de randonnee aurait du etre journalisee",
+        )
+    }
+
+    @Given("Un sentier existe pour un nom donn\u00e9 et la randonn\u00e9e y est permise")
+    fun aTrailExistsForNameAndHikingIsPermitted() {
+        hikeTrailName = WINTER_TRAIL
+    }
+
+    @Given("La date est en dehors de la saison d'ouverture du sentier")
+    fun theDateIsOutsideTheOpeningSeason() {
+        seedTrail(
+            hikeTrailName,
+            EventDifficulty.MODERATE,
+            HikingPermission.PERMITTED,
+            OpeningSeason.of(12, 1, 3, 31),
+        )
+        hikeDate = LocalDate.of(clock.today().year, 7, 15)
+        assertFalse(trailApi.getTrailByName(TrailName(hikeTrailName))!!.isOpenOn(hikeDate))
+    }
+
+    @Then("Un message est journalis\u00e9 pour indiquer que la date est hors saison")
+    fun outOfSeasonDateIsLogged() {
+        captureSnapshotForHike()
+        assertTrue(
+            trailLogs.has(Level.WARN, "falls outside the opening season"),
+            "La date hors saison aurait du etre journalisee",
+        )
+    }
+
+    @Then("Aucune erreur n'est lev\u00e9e")
+    fun noErrorIsRaised() {
+        assertTrue(lastResult.isSuccess, "Aucune erreur n'aurait du etre levee")
+        assertNull(lastResult.getOrNull(), "Aucun snapshot n'aurait du etre retourne")
+    }
+
+    private fun captureSnapshotForHike() {
+        lastResult = runCatching { trailService.snapshotForHikeOn(hikeTrailName, hikeDate) }
     }
 
     private fun runSearch() {
@@ -1955,6 +2117,7 @@ class CarhmsStepDefinitions {
         requestedAt: LocalDateTime = LocalDateTime.now(clock),
     ): HikeEventId {
         val snapshot = trailService.snapshotForHikeOn(trailName, date)
+            ?: error("Sentier indisponible pour le seed: $trailName")
         val hikeId = hikeEventsFacade.createHike(
             organizer = OrganizerRef(EventEmail(ORGANIZER_EMAIL), "Organisateur du club"),
             title = HikeTitle("Randonnee $trailName"),
@@ -2062,6 +2225,7 @@ class CarhmsStepDefinitions {
         val ZONE: ZoneId = ZoneId.of("America/Toronto")
         val FIXED_NOW: LocalDateTime = LocalDateTime.of(2026, 6, 15, 10, 0)
         val SEARCH_DATE: LocalDate = LocalDate.of(2026, 11, 7)
+        const val TRAIL_SERVICE_LOGGER = "seg3x02.carhms.domain.trails.TrailApplicationService"
         const val DEFAULT_TRAIL = "Lac Pink"
         const val SECOND_TRAIL = "Mont King"
         const val FORBIDDEN_TRAIL = "Marais Interdit"

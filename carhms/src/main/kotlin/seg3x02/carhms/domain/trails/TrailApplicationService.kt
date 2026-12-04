@@ -23,12 +23,24 @@ class TrailApplicationService(private val api: CcnTrailApi) {
         return trail?.toDTO()
     }
 
-    fun snapshotForHikeOn(trailName: String, date: LocalDate): TrailSnapshot {
+    fun snapshotForHikeOn(trailName: String, date: LocalDate): TrailSnapshot? {
         val trail = api.getTrailByName(TrailName(trailName))
-            ?: throw NoSuchElementException("Unknown trail: $trailName")
-        check(trail.permitsHiking) { "Hiking is not permitted on trail ${trail.name}" }
-        check(trail.isOpenOn(date)) {
-            "$date falls outside the opening season ${trail.openingSeason} of ${trail.name}"
+        if (trail == null) {
+            logger.warn("Unknown trail: {}", trailName)
+            return null
+        }
+        if (!trail.permitsHiking) {
+            logger.warn("Hiking is not permitted on trail {}", trail.name)
+            return null
+        }
+        if (!trail.isOpenOn(date)) {
+            logger.warn(
+                "{} falls outside the opening season {} of {}",
+                date,
+                trail.openingSeason,
+                trail.name,
+            )
+            return null
         }
         return trail.snapshot()
     }
