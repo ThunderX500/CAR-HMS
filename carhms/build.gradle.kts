@@ -7,8 +7,7 @@ plugins {
 
 group = "seg3x02"
 version = "0.0.1-SNAPSHOT"
-
-//TODO: review possible compatibility issue
+//TODO: fix compatibility possible issue
 java {
 	
 }
