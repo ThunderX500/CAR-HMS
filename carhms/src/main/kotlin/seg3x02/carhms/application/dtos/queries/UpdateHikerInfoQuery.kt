@@ -1,10 +1,6 @@
 package seg3x02.carhms.application.dtos.queries
 
-/**
- * Informations personnelles soumises par un randonneur.
- *
- * Un champ null signifie que la valeur actuelle est conservee.
- */
+/** Informations personnelles soumises; null conserve la valeur actuelle. */
 data class UpdateHikerInfoQuery(
     val hikerEmail: String,
     val firstName: String? = null,
@@ -14,4 +10,5 @@ data class UpdateHikerInfoQuery(
     val emergencyContactName: String? = null,
     val emergencyContactPhone: String? = null,
     val skillLevel: String? = null,
+    val requestedBy: String = hikerEmail,
 )
