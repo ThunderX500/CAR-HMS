@@ -1,0 +1,43 @@
+@startuml
+
+interface CcnTrailApi {
+  + getAllTrails(): List<Trail>
+  + getTrailByName(name: TrailName): Trail
+}
+
+class Trail {
+  - name: TrailName
+  - type: TrailType
+  - surface: TrailSurface
+  - difficulty: Difficulty
+  - openingSeason: OpeningSeason
+  - location: TrailLocation
+  - parking: ParkingAvailability
+  - route: TrailRoute
+  - trailhead: TrailheadLocation
+  - hikingPermission: HikingPermission
+  - publication: CcnPublication
+  + permitsHiking: Boolean
+  + isOpenOn(date: LocalDate): Boolean
+  + snapshot(): TrailSnapshot
+}
+
+class TrailApplicationService {
+  - api: CcnTrailApi
+  + getAllTrails(): List<TrailDTO>
+  + getTrailByName(name: String): TrailDTO
+  + snapshotForHikeOn(trailName: String, date: LocalDate): TrailSnapshot
+}
+
+class TrailController {
+  - applicationService: TrailApplicationService
+  + getAllTrails(): List<TrailDTO>
+  + getTrailByName(name: String): TrailDTO
+}
+
+TrailController "1" --> "1" TrailApplicationService
+TrailApplicationService "1" --> "1" CcnTrailApi
+CcnTrailApi ..> "*" Trail : returns Trail objects from the CCN catalogue
+TrailApplicationService ..> Trail : reads Trail, builds TrailSnapshot
+
+@enduml

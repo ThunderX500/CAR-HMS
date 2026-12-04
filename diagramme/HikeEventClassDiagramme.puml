@@ -1,0 +1,74 @@
+@startuml
+
+class HikeEvent {
+  - id: HikeEventId
+  - organizer: OrganizerRef
+  - title: HikeTitle
+  - description: String
+  - trail: TrailSnapshot
+  - schedule: HikeSchedule
+  - signUpWindow: SignUpWindow
+  - capacity: HikeEventCapacity
+  - history: List<StatusChangeRecord>
+  - signUps: List<SignUp>
+  - cancellation: CancellationRecord
+  + status: HikeStatus
+  + statusHistory: List<StatusChangeRecord>
+  + cancellationRecord: CancellationRecord
+  + occupancy: Occupancy
+  + activeSignUps: List<SignUp>
+  + waitlist: List<SignUp>
+  + signUpsOf(hiker: EmailAddress): List<SignUp>
+  + waitlistPositionOf(signUpId: SignUpId): WaitlistPosition
+  + isSuitableFor(skillLevel: Difficulty): Boolean
+  + register(signUpId: SignUpId, hiker: HikerRef, requestedAt: SignUpTime): SignUp
+  + cancelSignUp(hiker: EmailAddress, signUpId: SignUpId, occurredAt: LocalDateTime): SignUpStatus
+  + close(closedBy: ActorRef, occurredAt: LocalDateTime): StatusChangeRecord
+  + cancel(cancelledBy: ActorRef, reason: String, occurredAt: LocalDateTime): CancellationRecord
+  - promoteFirstWaitlisted(): void
+  - syncStatusWithOccupancy(actor: ActorRef, occurredAt: LocalDateTime): void
+  - recordStatusChange(target: HikeStatus, actor: ActorRef, occurredAt: LocalDateTime): StatusChangeRecord
+}
+
+interface HikeEventRepository {
+  + save(hikeEvent: HikeEvent): void
+  + findById(hikeId: HikeEventId): HikeEvent
+  + findByStatus(status: HikeStatus): List<HikeEvent>
+  + findBySignUpId(signUpId: SignUpId): HikeEvent
+  + findByHiker(hiker: EmailAddress): List<HikeEvent>
+}
+
+class HikeEventsFacade {
+  - factory: HikeEventsFactory
+  - repository: HikeEventRepository
+  - clock: Clock
+  + createHike(organizer: OrganizerRef, title: HikeTitle, description: String, trail: TrailSnapshot, schedule: HikeSchedule, signUpWindow: SignUpWindow, capacity: HikeEventCapacity): HikeEventId
+  + closeHike(hikeId: HikeEventId, closedBy: ActorRef): StatusChangeRecord
+  + cancelHike(hikeId: HikeEventId, cancelledBy: ActorRef, reason: String): CancellationRecord
+  + listOpenHikes(): List<HikeEvent>
+  + searchHikes(trailName: String, date: LocalDate, difficulty: Difficulty): List<HikeEvent>
+  + viewHikeDetails(hikeId: HikeEventId): HikeEvent
+  + getOccupancy(hikeId: HikeEventId): Occupancy
+  + listHikesMatchingSkillLevel(hiker: EmailAddress, skillLevel: Difficulty): List<HikeEvent>
+  + signUpForHike(hiker: HikerRef, hikeId: HikeEventId, requestedAt: SignUpTime): SignUpId
+  + listHikerSignUps(hiker: EmailAddress): List<SignUp>
+  + cancelSignUp(hiker: EmailAddress, signUpId: SignUpId): SignUpStatus
+  - requireHike(hikeId: HikeEventId): HikeEvent
+}
+
+class SignUp {
+  - id: SignUpId
+  - hikeId: HikeEventId
+  - hiker: HikerRef
+  - requestedAt: SignUpTime
+  - status: SignUpStatus
+  + changeStatus(target: SignUpStatus): void
+}
+
+HikeEventsFacade "1" --> "1" HikeEventRepository
+HikeEventsFacade "1" --> "1" HikeEventsFactory
+HikeEventsFacade "1" ..> "*" HikeEvent : returns HikeEvent objects built by factory
+HikeEventRepository --> "1" HikeEvent : returns created objects to Facade
+HikeEvent "1" *-- "many" SignUp
+
+@enduml
