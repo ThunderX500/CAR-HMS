@@ -21,7 +21,7 @@ import seg3x02.carhms.domain.hikeevents.HikeEventCapacity
 import seg3x02.carhms.domain.hikeevents.HikeEventId
 import seg3x02.carhms.domain.hikeevents.HikeEventRepository
 import seg3x02.carhms.domain.hikeevents.HikeEventsFacade
-import seg3x02.carhms.domain.hikeevents.HikeEventsFactory
+import seg3x02.carhms.domain.hikeevents.StubHikeEventsFactory
 import seg3x02.carhms.domain.hikeevents.HikeSchedule
 import seg3x02.carhms.domain.hikeevents.HikeStatus
 import seg3x02.carhms.domain.hikeevents.HikeTitle
@@ -41,7 +41,7 @@ import seg3x02.carhms.domain.hikers.DateOfBirth
 import seg3x02.carhms.domain.hikers.EmergencyContact
 import seg3x02.carhms.domain.hikers.Hiker
 import seg3x02.carhms.domain.hikers.HikerFacade
-import seg3x02.carhms.domain.hikers.HikerFactory
+import seg3x02.carhms.domain.hikers.StubHikerFactory
 import seg3x02.carhms.domain.hikers.HikerId
 import seg3x02.carhms.domain.hikers.HikerRepository
 import seg3x02.carhms.domain.hikers.HomeAddress
@@ -302,8 +302,8 @@ class CarhmsStepDefinitions {
         hikerRepository = InMemoryHikerRepository()
         hikeEventRepository = InMemoryHikeEventRepository()
         trailApi = StubCcnTrailApi()
-        hikerFacade = HikerFacade(HikerFactory(), hikerRepository, clock)
-        hikeEventsFacade = HikeEventsFacade(HikeEventsFactory(clock), hikeEventRepository, clock)
+        hikerFacade = HikerFacade(StubHikerFactory(), hikerRepository, clock)
+        hikeEventsFacade = HikeEventsFacade(StubHikeEventsFactory(clock), hikeEventRepository, clock)
         trailService = TrailApplicationService(trailApi)
         invitations = InvitationLedger()
         notifier = RecordingNotifier()
