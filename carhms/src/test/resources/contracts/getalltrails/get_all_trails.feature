@@ -4,8 +4,8 @@ Feature: Renvouier tous les trail disponible
 
   Scenario: CcnAPI retourne tous les trails pour voire
   Given Des Trails data sont disponible pour recupérer
-  Then Des Trails objects sont populer est Non valide
+  Then Des Trails objects sont populer est valide
 
   Scenario: CcnAPI return des donner vides
   Given Dest Trails data ne sont pas disponible pour recuoperer
-  Then Un message d'erreur est renvouier 
+  Then Un message de Warning est renvouier 
