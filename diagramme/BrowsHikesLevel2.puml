@@ -1,0 +1,27 @@
+@startuml  
+participant "HikeEventsFacade" as Facade
+participant "HikeEvetsFactory" as Factory
+participant "HikeEventsRepository" as Repository
+
+alt hiker gives skill level 
+Facade -> Facade: listHikeMatchingSkillLevel(hiker,skillLevel)
+Facade -> Repository: listOpenHikes()
+Repository --> Facade: returns List<HikeEvent> hike_events
+Facade -> Facade : Filter() && isSuitableFor(hike_events.skill_level)
+
+else hiker has not specified skill level
+Facade -> Repository: listOpenHikes()
+Repository --> Facade: return List<HikeEvent> hike_events
+
+else hiker searches for specific hike
+Facade -> Facade: searchHike(trailName,Date,Difficulty)
+Facade -> Repository: listOpenHikes()
+Repository --> Facade: return List<HikeEvent> hike_events
+Facade -> Facade: Filter() && isSuitableFor(hike_events.skill_level)
+else hiker has hikeId
+Facade -> Facade: viewHikeDetails(hikeId)
+Facade -> Repository: requireHikeDetails(hikeId)
+Repository --> Facade : return HikeEvent hike_event
+
+
+@enduml

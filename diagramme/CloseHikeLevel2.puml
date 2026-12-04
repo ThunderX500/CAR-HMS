@@ -1,0 +1,13 @@
+@startuml 
+participant "HikeEventsFacade" as Facade
+participant "HikeEvetsFactory" as Factory
+participant "HikeEventsRepository" as Repository
+
+Facade -> Facade: closeHike(hikeId, closedBy)
+Facade -> Repository: requireHike(hikeId)
+Repository --> Facade: return HikeEvent hike_event
+Facade -> Facade: hike_event.close() returns StatusChangeRecords status_change_record
+Facade -> Repository: save(hike_event)
+
+
+@enduml 

@@ -1,0 +1,15 @@
+@startuml
+actor HikeOrganizer
+participant "CAR-HMS" as System
+participant "HikeEventsFacade" as Facade
+
+HikeOrganizer -> System: sendQuery(query)
+System -> Facade: cancelHike(hikeId, cancelledBy, reason)
+Facade --> System: return CancellationRecord crecord
+System --> HikeOrganizer: results
+
+note across
+  We assume only hike organizers can cancel a Hike.
+  Precondition: actor is a HikeOrganizer.
+end note
+@enduml

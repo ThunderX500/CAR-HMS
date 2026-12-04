@@ -1,0 +1,11 @@
+@startuml
+participant "HikeEventsFacade" as Facade
+participant "HikeEvetsFactory" as Factory
+participant "HikeEventsRepository" as Repository
+
+Facade -> Facade: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
+Facade -> Factory: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
+Factory --> Facade: return HikeEvent hike_event
+Facade -> Repository: save(hike_event)
+
+@enduml
