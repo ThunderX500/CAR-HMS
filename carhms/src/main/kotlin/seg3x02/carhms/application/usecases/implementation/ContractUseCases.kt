@@ -104,8 +104,12 @@ class ContractUseCases(
             hike.id, SignUpTime(LocalDateTime.now(clock)))
         val updated = hikes.viewHikeDetails(hike.id)
         val signUp = updated.signUpsOf(EventEmail(query.hikerEmail)).first { it.id == id }
-        notifications.send(query.hikerEmail,
-            if (signUp.status == SignUpStatus.CONFIRMED) "confirmation" else "liste-attente")
+        if (signUp.status == SignUpStatus.CONFIRMED) {
+            notifications.send(query.hikerEmail, "confirmation")
+        } else {
+            val position = requireNotNull(updated.waitlistPositionOf(id)).value
+            notifications.send(query.hikerEmail, "liste-attente", "Position: $position")
+        }
         return id
     }
 

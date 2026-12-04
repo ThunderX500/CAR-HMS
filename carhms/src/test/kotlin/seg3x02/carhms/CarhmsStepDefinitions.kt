@@ -1783,7 +1783,7 @@ class CarhmsStepDefinitions {
                 .also {
                     requestedCertification = LeaderCertification(CertificationNumber(number),
                         CertificationValidity(issuedOn, expiresOn),
-                        requireNotNull(Difficulty.fromLabel(level)))
+                        requireNotNull(HikerDifficulty.fromLabel(level)))
                 }
         }
     }
