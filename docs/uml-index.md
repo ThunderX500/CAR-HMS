@@ -1,6 +1,6 @@
 # Diagrammes UML — Livrable 2
 
-Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les cinq diagrammes de classes et les 24 diagrammes de séquence ci-dessous décrivent l'implémentation Kotlin existante. Les trois opérations du catalogue CCN sont détaillées en complément des neuf cas d'utilisation principaux. Les diagrammes sont en anglais pour les noms de classes et de méthodes, en français pour le déroulement des cas d'utilisation.
+Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les cinq diagrammes de classes et les 24 diagrammes de séquence ci-dessous décrivent l'implémentation Kotlin existante. Les trois opérations du catalogue CCN sont détaillées en complément des neuf cas d'utilisation principaux. Les diagrammes sont en anglais pour les noms de classes et de méthodes, en français pour le déroulement des cas d'utilisation. Les diagrammes UML ont été réalisés par les membres du groupe, sans utilisation d'IA générative.
 
 - [BrowsHikesLevel2.svg](diagrams/BrowsHikesLevel2.svg) · [source PlantUML](../diagramme/BrowsHikesLevel2.puml)
 - [BrowseHikesLevel1.svg](diagrams/BrowseHikesLevel1.svg) · [source PlantUML](../diagramme/BrowseHikesLevel1.puml)
@@ -18,7 +18,7 @@ Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les 
 - [GetTrailByNameLevel2.svg](diagrams/GetTrailByNameLevel2.svg) · [source PlantUML](../diagramme/GetTrailByNameLevel2.puml)
 - [HikeEventClassDiagramme.svg](diagrams/HikeEventClassDiagramme.svg) · [source PlantUML](../diagramme/HikeEventClassDiagramme.puml)
 - [HikerClasseDiagramme.svg](diagrams/HikerClasseDiagramme.svg) · [source PlantUML](../diagramme/HikerClasseDiagramme.puml)
-- [NotificationsClassDiagram.svg](diagrams/NotificationsClassDiagram.svg) · [source PlantUML](../diagramme/NotificationsClassDiagram.puml)
+- [NotificationsClassDiagram.svg](diagrams/NotificationsClassDiagram.puml) · [source PlantUML](../diagramme/NotificationsClassDiagram.puml)
 - [RegisterHikerLevel1.svg](diagrams/RegisterHikerLevel1.svg) · [source PlantUML](../diagramme/RegisterHikerLevel1.puml)
 - [RegisterHikerLevel2.svg](diagrams/RegisterHikerLevel2.svg) · [source PlantUML](../diagramme/RegisterHikerLevel2.puml)
 - [SendHikeReminderLevel1.svg](diagrams/SendHikeReminderLevel1.svg) · [source PlantUML](../diagramme/SendHikeReminderLevel1.puml)
@@ -27,7 +27,7 @@ Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les 
 - [SignUpForHikeLevel2.svg](diagrams/SignUpForHikeLevel2.svg) · [source PlantUML](../diagramme/SignUpForHikeLevel2.puml)
 - [SnapShotForHikeOnLevel2.svg](diagrams/SnapShotForHikeOnLevel2.svg) · [source PlantUML](../diagramme/SnapShotForHikeOnLevel2.puml)
 - [SnapshotForHikeOnLevel1.svg](diagrams/SnapshotForHikeOnLevel1.svg) · [source PlantUML](../diagramme/SnapshotForHikeOnLevel1.puml)
-- [TrailClasseDiagram.svg](diagrams/TrailClasseDiagram.svg) · [source PlantUML](../diagramme/TrailClasseDiagram.puml)
+- [TrailClasseDiagram.svg](diagrams/TrailClasseDiagram.puml) · [source PlantUML](../diagramme/TrailClasseDiagram.puml)
 - [UpdateHikerLevel1.svg](diagrams/UpdateHikerLevel1.svg) · [source PlantUML](../diagramme/UpdateHikerLevel1.puml)
 - [UpdateHikerLevel2.svg](diagrams/UpdateHikerLevel2.svg) · [source PlantUML](../diagramme/UpdateHikerLevel2.puml)
 - [WeatherClassDiagram.svg](diagrams/WeatherClassDiagram.svg) · [source PlantUML](../diagramme/WeatherClassDiagram.puml)
@@ -47,3 +47,4 @@ Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les 
 ## Révision de conformité
 
 [Exécution GitHub Actions](https://github.com/ThunderX500/CAR-HMS/actions/runs/47493050606) : 77 tests réussis, 0 échec, 0 ignoré et 29 SVG rendus et validés. Révision vérifiée : `74f6dd866900f9c958af7f7e816dcf6842b45b79`.
+```
