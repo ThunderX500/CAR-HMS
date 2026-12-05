@@ -17,6 +17,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Verify source anchors
+        run: python3 scripts/walky_rubric_fix.py --check-only
       - name: Install diagram renderer
         run: |
           sudo apt-get update -qq
@@ -29,7 +31,6 @@ jobs:
           echo 'GRAPHVIZ_DOT=/usr/bin/dot' >> "$GITHUB_ENV"
       - name: Apply reviewed changes and verify all tests and diagrams
         run: |
-          python3 scripts/walky_rubric_fix.py --check-only
           python3 scripts/walky_rubric_fix.py --plantuml-jar "$PLANTUML_JAR"
       - name: Upload test report
         if: always()
