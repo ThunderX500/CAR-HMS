@@ -1,13 +1,13 @@
 name: Validate UML and export report images
 on:
   pull_request:
-    types: [opened]
+    types: [opened, synchronize]
 permissions:
   contents: write
 jobs:
   render:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'livrable2-uml-final'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -20,19 +20,21 @@ jobs:
       - name: Install PlantUML and Graphviz
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y plantuml graphviz
-          plantuml -version
+          sudo apt-get install -y graphviz
+          curl --fail --location --retry 3 --output /tmp/plantuml.jar https://repo.maven.apache.org/maven2/net/sourceforge/plantuml/plantuml/1.2025.4/plantuml-1.2025.4.jar
+          java -jar /tmp/plantuml.jar -version
+          dot -V
       - name: Validate all PlantUML source files
         run: |
           set -euo pipefail
           count=$(find diagramme -maxdepth 1 -name '*.puml' | wc -l)
           test "$count" -eq 29
-          plantuml -charset UTF-8 -failfast2 -checkonly diagramme/*.puml
+          java -DPLANTUML_LIMIT_SIZE=16384 -jar /tmp/plantuml.jar -charset UTF-8 -failfast2 -checkonly diagramme/*.puml
       - name: Render SVG diagrams
         run: |
           set -euo pipefail
           mkdir -p docs/diagrams
-          plantuml -charset UTF-8 -failfast2 -tsvg -o "$(pwd)/docs/diagrams" diagramme/*.puml
+          java -DPLANTUML_LIMIT_SIZE=16384 -jar /tmp/plantuml.jar -charset UTF-8 -failfast2 -tsvg -o "$(pwd)/docs/diagrams" diagramme/*.puml
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
