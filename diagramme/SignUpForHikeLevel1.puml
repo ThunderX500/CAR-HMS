@@ -1,4 +1,4 @@
-@startuml    
+@startuml
 actor Hiker
 participant "CAR-HMS" as System
 participant "HikeEventsFacade" as Facade
@@ -7,9 +7,18 @@ Hiker -> System: sendQuery(query)
 
 System -> Facade: signUpForHike(hiker,HikerRef,hikeId,requestedAt)
 
-Facade --> System: return SignupId signupId
-
-Facade --> System: return results
-
+alt hike exists, accepts sign-ups, deadline not passed and hiker has no active sign-up
+    Facade --> System: return SignupId signupId
+    System --> Hiker: results
+else hike not found
+    Facade --> System: throws NoSuchElementException("Unknown hike event")
+    System --> Hiker: error
+else hike does not accept sign-ups or deadline has passed
+    Facade --> System: throws IllegalStateException
+    System --> Hiker: error
+else hiker already has an active sign-up for this hike
+    Facade --> System: throws IllegalArgumentException("Hiker already has an active sign-up")
+    System --> Hiker: error
+end
 
 @enduml

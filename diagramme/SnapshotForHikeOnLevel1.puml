@@ -1,16 +1,19 @@
-@startuml 
+@startuml
 
 actor HikeOrganizer
 participant "CAR-HMS" as System
-participant "TrailApplicationService" as Service 
+participant "TrailApplicationService" as Service
 
 HikeOrganizer -> System: sendQuery(query)
 
 System -> Service: snapshotForHikeOn(trailName,Date)
 
-Service--> System: return TrailSnapshot
+alt trail found, permits hiking and date is in the opening season
+    Service --> System: return TrailSnapshot
+else trail not found, does not permit hiking, or date is outside the opening season
+    Service --> System: return null
+end
 
 System --> HikeOrganizer: results
-
 
 @enduml

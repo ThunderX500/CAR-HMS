@@ -16,7 +16,12 @@ else hiker searches for specific hike
     Facade --> System: matchingHikes
 else hiker has hikeId
     System -> Facade: viewHikeDetails(hikeId)
-    Facade --> System: hikeDetails
+    alt hike found
+        Facade --> System: hikeDetails
+    else hike not found
+        Facade --> System: throws NoSuchElementException("Unknown hike event")
+        System --> Hiker: error
+    end
 end
 
 System --> Hiker: results

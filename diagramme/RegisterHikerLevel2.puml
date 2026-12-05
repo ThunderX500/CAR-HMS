@@ -4,10 +4,20 @@ participant "HikerFactory" as Factory
 participant "HikerRepository" as Repository
 
 Facade -> Facade: registerHiker(invitationCode, email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
-Facade -> Repository: findByEmail(email)
-Repository --> Facade: return Hiker? existing_hiker
-Facade -> Factory: createHiker(email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
-Factory --> Facade: return Hiker hiker
-Facade -> Repository: save(hiker)
+
+alt invitation code is blank
+    Facade -> Facade: throws IllegalArgumentException("An invitation code is mandatory")
+else invitation code is valid
+    Facade -> Repository: findByEmail(email)
+    alt no existing hiker with this email
+        Repository --> Facade: return null
+        Facade -> Factory: createHiker(email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
+        Factory --> Facade: return Hiker hiker
+        Facade -> Repository: save(hiker)
+    else a hiker is already registered with this email
+        Repository --> Facade: return Hiker existing_hiker
+        Facade -> Facade: throws IllegalArgumentException("A hiker is already registered with this email")
+    end
+end
 
 @enduml

@@ -1,18 +1,30 @@
-@startuml 
+@startuml
 
-participant "HikeEventsFacade" as Facade
-participant "HikeEvetsFactory" as Factory
-participant "HikeEventsRepository" as Repository
+participant "HikerFacade" as Facade
+participant "HikerFactory" as Factory
+participant "HikerRepository" as Repository
 
-Facade -> Facade : UpdateHikerInfo(hikerId,  name, phone, homeAddress,emergencyContact, skillLevel)
+Facade -> Facade : updateHikerInfo(hikerId, name, phone, homeAddress, emergencyContact, skillLevel)
 
-Facade -> Repository: requireHike(hikerId)
+Facade -> Repository: requireHiker(hikerId)
 
-Repository--> Facade: return Hiker hiker
-
-Facade -> Facade: hiker.update_info() and return void
-
-Facade -> Repository: save(hiker)
-
+alt hiker found
+    Repository --> Facade: return Hiker hiker
+    Facade -> Facade: hiker.updateInfo() and return void
+    note right
+      updateMembershipStatus() follows the same shape:
+      requireHiker then hiker.changeMembershipStatus(),
+      with no further domain guard.
+    end note
+    Facade -> Facade: (registerLeaderCertification only) hiker.registerCertification()
+    alt certification is valid on the given date
+        Facade -> Facade: returns LeaderCertification
+        Facade -> Repository: save(hiker)
+    else certification is not valid on the given date
+        Facade -> Facade: throws IllegalArgumentException("Certification is not valid on this date")
+    end
+else hiker not found
+    Repository --> Facade: throws NoSuchElementException("Unknown hiker")
+end
 
 @enduml

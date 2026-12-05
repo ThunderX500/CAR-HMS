@@ -1,4 +1,4 @@
-@startuml 
+@startuml
 actor Hiker
 participant "CAR-HMS" as System
 participant "HikeEventsFacade" as Facade
@@ -6,8 +6,19 @@ participant "HikeEventsFacade" as Facade
 Hiker -> System: sendQuery(query)
 
 System -> Facade :cancelSignUp(hiker:EmailAddress, signUpId)
-Facade --> System: return SignUpStatus object signup_status
 
-System --> Hiker: result
+alt sign-up exists, hike accepts cancellations, deadline not passed and sign-up belongs to this hiker
+    Facade --> System: return SignUpStatus object signup_status
+    System --> Hiker: result
+else sign-up not found
+    Facade --> System: throws NoSuchElementException("Unknown sign-up")
+    System --> Hiker: error
+else hike status does not accept cancellations or deadline has passed
+    Facade --> System: throws IllegalStateException
+    System --> Hiker: error
+else sign-up does not belong to this hiker
+    Facade --> System: throws IllegalArgumentException("Sign-up does not belong to hiker")
+    System --> Hiker: error
+end
 
 @enduml

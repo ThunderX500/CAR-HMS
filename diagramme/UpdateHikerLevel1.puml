@@ -1,14 +1,21 @@
-@startuml 
+@startuml
 
 actor Hiker
 participant "CAR-HMS" as System
 participant "HikerFacade" as Facade
 
 Hiker -> System: sendQuery(query)
-System -> Facade: upDateHikerInfo(hikerId,  name, phone, homeAddress,emergencyContact, skillLevel)
-Facade --> System: return Hiker hiker
-System --> Hiker: results
+System -> Facade: updateHikerInfo(hikerId, name, phone, homeAddress, emergencyContact, skillLevel)
 
-
+alt hiker found
+    Facade --> System: return Hiker hiker
+    System --> Hiker: results
+else hiker not found
+    Facade --> System: throws NoSuchElementException("Unknown hiker")
+    System --> Hiker: error
+else (registerLeaderCertification) certification is not valid on the given date
+    Facade --> System: throws IllegalArgumentException("Certification is not valid on this date")
+    System --> Hiker: error
+end
 
 @enduml
