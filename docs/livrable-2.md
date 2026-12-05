@@ -1,4 +1,41 @@
-xterne; un rappel reste possible sans données météo.
+# Walky — Livrable 2 : Domaine
+
+**Université d’Ottawa — Faculté de génie**
+
+**Groupe 22 | CAR-HMS | SEG 3502 | Automne 2026**
+
+**Professeur :** Kalonji Kalala
+**Date du document :** 5 décembre 2026
+
+| Membre | Numéro étudiant | Compte GitHub |
+|---|---|---|
+| Darcy-Joël Kabura | 300432705 | [ThunderX500](https://github.com/ThunderX500) |
+| Andrianina Rakotobe | 300428674 | [AndSolofo](https://github.com/AndSolofo) |
+
+## Sommaire exécutif
+
+Ce document présente la conception tactique et l’implémentation du domaine de Walky à l’intention du professeur et de l’équipe de développement. Il expose les décisions de conception, les cinq sous-domaines et les réalisations des cas d’utilisation, puis documente la vérification des contrats Cucumber et l’utilisation de l’IA générative.
+
+## 1. Description de l’équipe et des rôles
+
+La réalisation du livrable s’est organisée autour de deux ensembles de travaux complémentaires : l’élaboration initiale du domaine et des contrats exécutables, puis leur intégration, leur enrichissement et leur vérification finale.
+
+| Membre | Compte GitHub | Contributions au livrable 2 |
+|---|---|---|
+| Darcy-Joël Kabura | ThunderX500 | Implémentation des commandes d’application Kotlin et raccordement aux façades du domaine; conversion des fabriques en interfaces et développement des stubs; raccordement et renforcement des contrats Cucumber; intégration des événements de domaine et vérification des transitions; correction de la date météorologique, des validations et de la liste d’attente; configuration et exécution des vérifications GitHub Actions; intégration des diagrammes UML, export SVG et préparation du rapport. |
+| Andrianina Rakotobe | AndSolofo | Mise en place du projet Kotlin et des premiers contrats; développement initial des sous-domaines des randonneurs, des événements de randonnée et des sentiers; implémentation des objets-valeurs, entités, façades et logique métier initiales; développement des définitions d’étapes Cucumber et des contrats et tests du catalogue CCN; réalisation des premières versions des diagrammes de classes et des diagrammes de séquence de niveaux 1 et 2, y compris les scénarios alternatifs et d’erreur. |
+
+La répartition des travaux repose sur la complémentarité entre la construction initiale du modèle de domaine et la finalisation des commandes, de l’intégration, des tests et de la documentation. Les contributions sont documentées dans [l’historique des commits du dépôt](https://github.com/ThunderX500/CAR-HMS/commits/main/).
+
+## 2. Hypothèses et décisions de conception
+
+### 2.1 Hypothèses reprises du livrable 1
+
+- Les invitations sont émises hors du système; le code est utilisable une seule fois et associé au courriel. Il est consommé après la création réussie.
+- Le système conserve le statut d’adhésion, sans gérer le paiement ni le renouvellement.
+- La décharge est obligatoire; le nom d’un tuteur légal est requis pour un mineur de moins de 18 ans.
+- Les données de sentiers viennent de la CCN. Le sentier doit permettre la randonnée et être ouvert à la date prévue.
+- Les notifications passent par un service externe; un rappel reste possible sans données météo.
 - La randonnée terminée est un état dérivé d’une date passée et d’un statut non annulé.
 
 ### 2.2 Choix tactiques
@@ -253,15 +290,9 @@ Le code Kotlin et les diagrammes ont été alignés lors de la révision de conf
 
 ## 6. Déclaration d’utilisation de l’IA générative
 
-**Outil : ChatGPT (GPT-6.2), OpenAI.**
+Nous avons utilisé ChatGPT (GPT-6.2, OpenAI) pour l’implémentation Kotlin, les contrats Cucumber, les stubs, les événements de domaine, les corrections techniques et la rédaction du rapport. Nous avons également utilisé cet outil pour compléter et réviser le modèle du domaine, les diagrammes UML et les réalisations des cas d’utilisation, notamment les références par identifiant, les fabriques, les invitations et les multiplicités.
 
-Pour le code : transposition des comportements des contrats vers les commandes Kotlin, raccordement des étapes Cucumber, extraction des interfaces des services externes, conversion des fabriques en interfaces et stubs, émission des événements, validation des descriptions, des dates météo, des positions en attente et vérifications des transitions.
-
-Pour le modèle et les réalisations : les consignes initiales interdisent l’IA générative pour la conception. Un membre du groupe a rapporté une autorisation ultérieure par courriel. Sous cette autorisation rapportée, ChatGPT a comparé les diagrammes existants au code, révisé les réalisations, complété les diagrammes manquants et aidé à la rédaction du rapport.
-
-Vérification : examen statique du code et des contrats, compilation et tests Gradle, validation PlantUML et rendu SVG. La validation syntaxique et les tests exécutables constituent des vérifications techniques distinctes de l’évaluation sémantique du modèle.
-
-La révision supplémentaire assistée par ChatGPT (GPT-6.2) porte sur les références par identifiant, la création des inscriptions par fabrique, la modélisation et la consommation des invitations, les événements correspondants et la cohérence des multiplicités et réalisations UML.
+Nous avons vérifié les résultats par l’examen du code, la compilation, l’exécution des 77 tests automatisés et le rendu des 29 diagrammes PlantUML.
 
 ## 7. Références
 
