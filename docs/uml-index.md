@@ -32,18 +32,22 @@ Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les 
 - [UpdateHikerLevel2.svg](diagrams/UpdateHikerLevel2.svg) · [source PlantUML](../diagramme/UpdateHikerLevel2.puml)
 - [WeatherClassDiagram.svg](diagrams/WeatherClassDiagram.svg) · [source PlantUML](../diagramme/WeatherClassDiagram.puml)
 
-## Limites à valider par le groupe
+## Périmètre du modèle
 
-- Les références aux randonneurs dans l'agrégat HikeEvent reposent actuellement sur le courriel et le nom affiché, plutôt que sur HikerId; l'association n'est pas une référence directe à une entité d'un autre agrégat. Le groupe doit vérifier que cette décision satisfait l'exigence de références par identifiant.
+- Les références interagrégats aux randonneurs et organisateurs utilisent HikerId. Le courriel et le nom affiché sont des instantanés. La fabrique crée les inscriptions après validation des invariants par HikeEvent. L'agrégat Invitation dispose de son propre identifiant et dépôt; sa consommation produit InvitationConsumed.
 - Les données du catalogue CCN sont lues via une interface externe; il n'existe pas de dépôt local ni d'agrégat persistant de sentier. Les sous-domaines génériques Notifications et Weather reposent sur les interfaces de services externes de la couche application, sans entités ni agrégats locaux.
 - Les événements sont émis par les façades via DomainEventEmitter et représentés par DomainStateChange; les noms d'opérations correspondent au code actuel.
 - Les séquences représentent les commandes exécutables existantes. Les déclencheurs planifiés, l'authentification et la persistance de production ne sont pas implémentés à ce stade.
-- La validation du rendu ne démontre pas la conformité académique complète du modèle. Le groupe doit vérifier les hypothèses, classifications et décisions avant la remise.
+- La vérification technique comprend le rendu des diagrammes et les tests du domaine; elle ne constitue pas une note académique.
 
-## Déclaration d'utilisation de l'IA (à intégrer au rapport)
+## Déclaration d'utilisation de l'IA
 
 L'étudiant a indiqué avoir reçu une autorisation par courriel du professeur pour utiliser l'IA générative dans la correction des diagrammes. Cette autorisation n'a pas été vérifiée indépendamment par l'outil. ChatGPT (GPT-6.2) a été utilisé pour comparer les diagrammes existants avec le code Kotlin et les contrats, compléter les diagrammes manquants et réviser les réalisations de cas d'utilisation. Le groupe doit conserver le courriel et vérifier la portée exacte de l'autorisation, ainsi que la conformité finale des diagrammes.
 
 ## Vérification du rendu
 
 [Exécution GitHub Actions](https://github.com/ThunderX500/CAR-HMS/actions/runs/47483334512) : 29 fichiers PlantUML validés et 29 images SVG produites, avec correspondance exacte des noms et vérification XML. Les images générées sont conservées dans `docs/diagrams/`. Les deux premières tentatives ont échoué lors de l'installation du moteur de rendu (version incompatible puis limitation HTTP); la troisième a réussi. Aucune capture d'écran personnelle n'a été utilisée.
+
+## Révision de conformité
+
+[Exécution GitHub Actions](https://github.com/ThunderX500/CAR-HMS/actions/runs/47493050606) : 77 tests réussis, 0 échec, 0 ignoré et 29 SVG rendus et validés. Révision vérifiée : `74f6dd866900f9c958af7f7e816dcf6842b45b79`.

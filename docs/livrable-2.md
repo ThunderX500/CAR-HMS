@@ -241,11 +241,12 @@ Le niveau 1 décrit la coordination de la commande par les façades; le niveau 2
 ## 5. Vérification de l’implémentation
 
 - Vérification historique : 75 tests exécutés, 0 échec, 0 ignoré, 19 fichiers de contrats Cucumber.
-- Résultats de la révision de conformité : 77 tests exécutés, 0 échec, 0 erreur, 0 ignoré (exécution locale avec `gradlew clean test`).
+- Résultats de la révision de conformité : 77 tests exécutés, 0 échec, 0 erreur, 0 ignoré (exécution GitHub Actions avec `gradlew clean test`).
 - 9 interfaces de commandes principales et 15 opérations, plus 3 opérations du catalogue.
 - Révision de conformité : 29 fichiers PlantUML rendus, 29 SVG valides générés à partir des sources révisées.
 - Depuis carhms : `./gradlew test` (Windows : `gradlew.bat test`).
-- [Exécution Gradle réussie](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528) · [Rapport de tests](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528/artifacts/15915922442).
+- [Vérification de la révision finale : 77 tests et 29 SVG](https://github.com/ThunderX500/CAR-HMS/actions/runs/47493050606).
+- [Exécution Gradle historique](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528) · [Rapport de tests](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528/artifacts/15915922442).
 - [Validation du rendu UML](https://github.com/ThunderX500/CAR-HMS/actions/runs/47483334512).
 
 Le code Kotlin et les diagrammes ont été alignés lors de la révision de conformité; les vérifications antérieures restent des preuves historiques de la version précédente. Le workflow Gradle a été créé après le début de l’implémentation; aucun bonus TDD n’est revendiqué.
