@@ -40,10 +40,6 @@ Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les 
 - Les séquences représentent les commandes exécutables existantes. Les déclencheurs planifiés, l'authentification et la persistance de production ne sont pas implémentés à ce stade.
 - La vérification technique comprend le rendu des diagrammes et les tests du domaine; elle ne constitue pas une note académique.
 
-## Déclaration d'utilisation de l'IA
-
-L'étudiant a indiqué avoir reçu une autorisation par courriel du professeur pour utiliser l'IA générative dans la correction des diagrammes. Cette autorisation n'a pas été vérifiée indépendamment par l'outil. ChatGPT (GPT-6.2) a été utilisé pour comparer les diagrammes existants avec le code Kotlin et les contrats, compléter les diagrammes manquants et réviser les réalisations de cas d'utilisation. Le groupe doit conserver le courriel et vérifier la portée exacte de l'autorisation, ainsi que la conformité finale des diagrammes.
-
 ## Vérification du rendu
 
 [Exécution GitHub Actions](https://github.com/ThunderX500/CAR-HMS/actions/runs/47483334512) : 29 fichiers PlantUML validés et 29 images SVG produites, avec correspondance exacte des noms et vérification XML. Les images générées sont conservées dans `docs/diagrams/`. Les deux premières tentatives ont échoué lors de l'installation du moteur de rendu (version incompatible puis limitation HTTP); la troisième a réussi. Aucune capture d'écran personnelle n'a été utilisée.
