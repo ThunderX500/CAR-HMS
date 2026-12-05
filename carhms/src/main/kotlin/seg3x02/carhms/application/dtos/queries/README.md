@@ -18,7 +18,6 @@ aucun parametre.
 | UpdateMembershipStatusQuery       | UpdateHiker.updateMembershipStatus            |
 | RegisterLeaderCertificationQuery  | UpdateHiker.registerLeaderCertification       |
 | CloseHikeQuery                    | CloseHike.closeHike                           |
-| SendHikeReminderQuery             | SendHikeReminder.sendHikeReminder             |
 | CreateHikeQuery                   | CreateHike.createHike                         |
 | CancelHikeQuery                   | CancelHike.cancelHike                         |
 

@@ -20,7 +20,6 @@ d'utilisation.
 | updatehiker/       | update_membership_status.feature        | UpdateHiker.updateMembershipStatus      |
 | updatehiker/       | register_leader_certification.feature   | UpdateHiker.registerLeaderCertification |
 | closehike/         | close_hike.feature                      | CloseHike.closeHike                     |
-| sendhikereminder/  | send_hike_reminder.feature              | SendHikeReminder.sendHikeReminder       |
 | createhike/        | create_hike.feature                     | CreateHike.createHike                   |
 | cancelhike/        | cancel_hike.feature                     | CancelHike.cancelHike                   |
 

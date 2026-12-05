@@ -12,7 +12,6 @@ par commande d'application derivee du cas d'utilisation.
 | CancelSignUp       | Annuler une inscription        | 2         |
 | UpdateHiker        | Mettre a jour un randonneur    | 4         |
 | CloseHike          | Fermer une randonnee           | 1         |
-| SendHikeReminder   | Envoyer un rappel de randonnee | 1         |
 | CreateHike         | Creer une randonnee            | 1         |
 | CancelHike         | Annuler une randonnee          | 1         |
 

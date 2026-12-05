@@ -198,32 +198,6 @@ class RecordingNotifier {
     fun bodiesOf(kind: String): List<String> = sent.filter { it.second == kind }.map { it.third }
 }
 
-enum class Forecast(val adverse: Boolean) {
-    CLEAR(false),
-    RAIN(true),
-    SNOW(true),
-}
-
-class StubWeatherService {
-
-    private var forecast = Forecast.CLEAR
-    private var available = true
-
-    fun publish(forecast: Forecast) {
-        this.forecast = forecast
-        available = true
-    }
-
-    fun makeUnavailable() {
-        available = false
-    }
-
-    fun forecastAt(location: TrailheadLocation): Forecast {
-        check(available) { "Previsions indisponibles pour ${location.description}" }
-        return forecast
-    }
-}
-
 data class HikerInfo(
     val name: PersonName,
     val phone: PhoneNumber,
@@ -244,7 +218,6 @@ class CarhmsStepDefinitions {
     private lateinit var trailLogs: LogCapture
     private lateinit var invitations: InvitationLedger
     private lateinit var notifier: RecordingNotifier
-    private lateinit var weather: StubWeatherService
 
     private var fillerCount = 0
     private var lastResult: Result<Any?> = Result.success(null)
@@ -285,7 +258,6 @@ class CarhmsStepDefinitions {
     private var cancellationRecord: CancellationRecord? = null
     private var cancellationReason = ""
     private var cancellationRecipients: List<String> = emptyList()
-    private var reminderRecipients: List<String> = emptyList()
     private var waitlistedEmails: List<String> = emptyList()
 
     private var listedSignUps: List<SignUp> = emptyList()
@@ -309,7 +281,6 @@ class CarhmsStepDefinitions {
         trailService = TrailApplicationService(trailApi)
         invitations = InvitationLedger()
         notifier = RecordingNotifier()
-        weather = StubWeatherService()
         fillerCount = 0
         lastResult = Result.success(null)
         organizerEmail = ""
@@ -345,7 +316,6 @@ class CarhmsStepDefinitions {
         cancellationRecord = null
         cancellationReason = ""
         cancellationRecipients = emptyList()
-        reminderRecipients = emptyList()
         waitlistedEmails = emptyList()
         listedSignUps = emptyList()
         listedHikes = emptyList()
@@ -1451,133 +1421,6 @@ class CarhmsStepDefinitions {
         assertEquals(HikeStatus.CANCELLED, currentHike().status)
     }
 
-    @Given("une randonnee non annulee a lieu dans un jour")
-    fun aNonCancelledHikeHappensInOneDay() {
-        seedDefaultTrail()
-        seedHike(
-            DEFAULT_TRAIL,
-            capacity = 5,
-            confirmed = 0,
-            date = clock.today().plusDays(1),
-            deadline = clock.today(),
-        )
-        val hike = currentHike()
-        assertTrue(hike.status != HikeStatus.CANCELLED)
-        assertTrue(hike.schedule.occursWithin(Duration.ofDays(1), LocalDateTime.now(clock)))
-    }
-
-    @Given("des randonneurs ont une inscription confirmee a cette randonnee")
-    fun hikersHaveConfirmedSignUpsForThatHike() {
-        val hikeId = currentHikeId!!
-        repeat(2) { index ->
-            addSignUp(hikeId, nextFillerEmail(), LocalDateTime.now(clock).plusMinutes(index.toLong()))
-        }
-        assertEquals(2, currentHike().activeSignUps.count { it.status == SignUpStatus.CONFIRMED })
-    }
-
-    @Given("des randonneurs sont en liste d'attente pour cette randonnee")
-    fun hikersAreWaitlistedForThatHike() {
-        val hikeId = currentHikeId!!
-        val base = LocalDateTime.now(clock)
-        var offset = 0L
-        while (currentHike().occupancy.hasFreePlaces) {
-            addSignUp(hikeId, nextFillerEmail(), base.plusMinutes(offset))
-            offset += 1
-        }
-        waitlistedEmails = (1..2).map { index ->
-            val email = nextFillerEmail()
-            addSignUp(hikeId, email, base.plusHours(index.toLong()))
-            email
-        }
-        assertEquals(2, currentHike().waitlist.size)
-    }
-
-    @Given("les previsions au point de depart du sentier ne prevoient ni pluie ni neige")
-    fun forecastPredictsNoRainOrSnow() {
-        weather.publish(Forecast.CLEAR)
-    }
-
-    @Given("les previsions au point de depart du sentier prevoient de la pluie")
-    fun forecastPredictsRain() {
-        weather.publish(Forecast.RAIN)
-    }
-
-    @Given("les previsions ne peuvent pas etre obtenues")
-    fun forecastCannotBeRetrieved() {
-        weather.makeUnavailable()
-    }
-
-    @When("le systeme envoie le rappel de randonnee")
-    fun systemSendsTheHikeReminder() {
-        val hike = currentHike()
-        lastResult = runCatching {
-            check(hike.status != HikeStatus.CANCELLED) { "Une randonnee annulee ne recoit pas de rappel" }
-            val forecast = runCatching { weather.forecastAt(hike.trail.trailhead) }.getOrNull()
-            val warning = forecast?.takeIf { it.adverse }
-            val body = buildString {
-                append("Rappel: ${hike.title}")
-                append(" | date=${hike.schedule.date}")
-                append(" | depart=${hike.schedule.startTime}")
-                append(" | sentier=${hike.trail.name}")
-                append(" | point de depart=${hike.trail.trailhead.description}")
-                if (warning != null) {
-                    append(" | $WEATHER_WARNING=${warning.name}")
-                }
-            }
-            val recipients = hike.activeSignUps
-                .filter { it.status == SignUpStatus.CONFIRMED }
-                .map { it.hiker.email.value }
-            recipients.forEach { notifier.send(it, REMINDER_EMAIL, body) }
-            reminderRecipients = recipients
-            recipients
-        }
-    }
-
-    @Then("un courriel est envoye a chaque randonneur ayant une inscription confirmee")
-    fun anEmailIsSentToEachConfirmedHiker() {
-        lastResult.getOrThrow()
-        val confirmed = currentHike().activeSignUps
-            .filter { it.status == SignUpStatus.CONFIRMED }
-            .map { it.hiker.email.value }
-        assertTrue(confirmed.isNotEmpty())
-        assertEquals(confirmed.toSet(), notifier.recipientsOf(REMINDER_EMAIL).toSet())
-    }
-
-    @Then("le courriel indique la date, l'heure de depart, le sentier et le point de depart")
-    fun theEmailStatesDateTimeTrailAndTrailhead() {
-        val hike = currentHike()
-        val bodies = notifier.bodiesOf(REMINDER_EMAIL)
-        assertTrue(bodies.isNotEmpty())
-        bodies.forEach { body ->
-            assertTrue(body.contains(hike.schedule.date.toString()))
-            assertTrue(body.contains(hike.schedule.startTime.toString()))
-            assertTrue(body.contains(hike.trail.name))
-            assertTrue(body.contains(hike.trail.trailhead.description))
-        }
-    }
-
-    @Then("le courriel ne contient aucun avertissement meteorologique")
-    fun theEmailCarriesNoWeatherWarning() {
-        val bodies = notifier.bodiesOf(REMINDER_EMAIL)
-        assertTrue(bodies.isNotEmpty())
-        assertTrue(bodies.none { it.contains(WEATHER_WARNING) })
-    }
-
-    @Then("le courriel contient un avertissement meteorologique")
-    fun theEmailCarriesAWeatherWarning() {
-        val bodies = notifier.bodiesOf(REMINDER_EMAIL)
-        assertTrue(bodies.isNotEmpty())
-        assertTrue(bodies.all { it.contains(WEATHER_WARNING) })
-    }
-
-    @Then("aucun courriel n'est envoye aux randonneurs en liste d'attente")
-    fun noEmailIsSentToWaitlistedHikers()
-    {
-        assertTrue(waitlistedEmails.isNotEmpty())
-        val recipients = notifier.recipientsOf(REMINDER_EMAIL)
-        assertTrue(waitlistedEmails.none { it in recipients })
-    }
-
     @Given("une randonnee ouverte n'a pas encore debute")
     fun anOpenHikeHasNotStartedYet() {
         seedDefaultTrail()
@@ -2254,8 +2097,6 @@ class CarhmsStepDefinitions {
         const val CONFIRMATION_EMAIL = "confirmation"
         const val WAITLIST_EMAIL = "liste-attente"
         const val PROMOTION_EMAIL = "promotion"
-        const val REMINDER_EMAIL = "rappel"
         const val CANCELLATION_EMAIL = "annulation"
-        const val WEATHER_WARNING = "avertissement-meteo"
     }
 }
