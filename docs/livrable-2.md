@@ -9,8 +9,8 @@
 
 | Membre | Numéro étudiant | Compte GitHub |
 |---|---|---|
-| Gregory | 3004123 | [ThunderX500](https://github.com/ThunderX500) |
-| Robert | 3004321 | [AndSolofo](https://github.com/AndSolofo) |
+| Darcy-Joël Kabura | 300432705 | [ThunderX500](https://github.com/ThunderX500) |
+| Andrianina Rakotobe | 300428674 | [AndSolofo](https://github.com/AndSolofo) |
 
 ## Sommaire exécutif
 
