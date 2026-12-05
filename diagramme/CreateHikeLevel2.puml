@@ -1,16 +1,42 @@
 @startuml
-participant "HikeEventsFacade" as Facade
-participant "HikeEvetsFactory" as Factory
-participant "HikeEventsRepository" as Repository
+title Créer une randonnée — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur" as User
+participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
+participant "TrailApplicationService" as Trails
+participant "HikeEventsFacade" as Hikes
+participant "HikeEventsFactory\n(interface)" as Factory
+database "HikeEventRepository\n(interface)" as Repo
+participant "DomainEventEmitter" as Events
 
-Facade -> Facade: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
-Facade -> Factory: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
-
-alt hike data is valid
-    Factory --> Facade: return HikeEvent hike_event
-    Facade -> Repository: save(hike_event)
-else hike data is invalid (blank title, non-positive capacity, sign-up window not matching the hike date, etc.)
-    Factory --> Facade: throws IllegalArgumentException
+User -> App: createHike(query)
+App -> App: require(description non vide)
+App -> Hikers: findByEmail(organizerEmail)
+Hikers --> App: Hiker ou null
+alt Organisateur connu
+ App -> Trails: snapshotForHikeOn(trailName, date)
+ Trails --> App: TrailSnapshot ou null
+ alt Sentier disponible et randonnée permise
+  App -> App: vérifier isOrganizer et canOrganizeHikeOfDifficulty()
+  App -> App: construire HikeTitle, HikeSchedule, SignUpWindow, Capacity
+  alt Certification, niveau et données valides
+   App -> Hikes: createHike(organizerRef, title, description, snapshot, schedule, window, capacity)
+   Hikes -> Factory: createHike(...)
+   Factory --> Hikes: HikeEvent (OPEN, historique initial)
+   Hikes -> Repo: save(event)
+   Hikes -> Events: emit(HikeCreated, id, OPEN)
+   Hikes --> App: HikeEventId
+   App --> User: HikeEventId
+  else Données ou organisateur non admissibles
+   App --> User: erreur
+  end
+ else Sentier inconnu, hors saison ou randonnée interdite
+  App --> User: erreur
+ end
+else Organisateur inconnu
+ App --> User: erreur
 end
-
 @enduml

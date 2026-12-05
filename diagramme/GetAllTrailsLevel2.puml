@@ -1,17 +1,26 @@
 @startuml
+title Consulter les sentiers CCN — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur / appelant" as User
+participant "TrailController" as Controller
+participant "TrailApplicationService" as Trails
+participant "CcnTrailApi" as Api
+participant "Trail" as Trail
 
-participant "TrailApplicationService" as Service
-participant "CcnApi" as API
-
-Service -> Service :getAllTrails()
-
-Service -> API: getAllTrails()
-
-alt catalogue has trails
-    API --> Service: return List<Trail> trail
-else catalogue is empty
-    API --> Service: return empty List<Trail>
-    Service -> Service: log warning "The CCN catalogue returned no trails"
+User -> Controller: getAllTrails()
+Controller -> Trails: getAllTrails()
+Trails -> Api: getAllTrails()
+Api --> Trails: List<Trail>
+alt Aucun sentier
+ Trails -> Trails: logger.warn()
+else Sentiers disponibles
+ Trails -> Trails: trier par name.normalized
+ loop Chaque sentier
+  Trails -> Trails: trail.toDTO()
+ end
 end
-
+Trails --> Controller: List<TrailDTO>
+Controller --> User: liste
 @enduml

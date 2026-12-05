@@ -1,0 +1,31 @@
+@startuml
+title Envoyer un rappel de randonnée — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Processus automatique" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
+participant "WeatherService" as Weather
+participant "NotificationService" as Notify
+
+User -> App: sendHikeReminder(query)
+App -> Hikes: viewHikeDetails(hikeId)
+Hikes --> App: HikeEvent ou erreur
+alt Randonnée non annulée prévue demain
+ App -> Weather: forecastAt(trailhead, hikeDate)
+ alt Pluie ou neige
+  Weather --> App: Forecast adverse
+  App -> App: préparer rappel avec avertissement
+ else Temps clair ou service indisponible
+  Weather --> App: CLEAR ou exception
+  App -> App: préparer rappel sans avertissement
+ end
+ loop Chaque inscription confirmée
+  App -> Notify: send(email, rappel, message)
+ end
+ App --> User: liste des destinataires
+else Inconnue, annulée ou autre date
+ App --> User: erreur
+end
+@enduml

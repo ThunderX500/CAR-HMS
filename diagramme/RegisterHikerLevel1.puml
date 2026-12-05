@@ -1,26 +1,28 @@
 @startuml
+title Enregistrer un randonneur — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Visiteur membre" as User
+participant "ContractUseCases" as App
+participant "InvitationService" as Invite
+participant "HikerFacade" as Hikers
 
-actor Hiker
-participant "CAR-HMS" as System
-participant "HikerFacade" as Facade
-
-Hiker -> System: sendQuery(query)
-System -> Facade: registerHiker(invitationCode, email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
-
-alt invitation code is valid and email is not already registered
-    Facade --> System: return HikerId hiker_id
-    System --> Hiker: results
-else invitation code is blank
-    Facade --> System: throws IllegalArgumentException("An invitation code is mandatory")
-    System --> Hiker: error
-else a hiker is already registered with this email
-    Facade --> System: throws IllegalArgumentException("A hiker is already registered with this email")
-    System --> Hiker: error
+User -> App: registerHiker(query)
+App -> Invite: isUsable(code, email)
+Invite --> App: Boolean
+alt Code valide, décharge acceptée et données valides
+ App -> App: construire objets-valeurs et WaiverAcceptance
+ App -> Hikers: registerHiker(code, email, informations, waiver)
+ alt Courriel libre
+  Hikers --> App: HikerId (adhésion ACTIVE)
+  App -> Invite: markUsed(code)
+  App --> User: HikerId
+ else Courriel déjà enregistré
+  Hikers --> App: IllegalArgumentException
+  App --> User: erreur
+ end
+else Code invalide, décharge refusée, tuteur absent ou données invalides
+ App --> User: erreur; code non consommé
 end
-
-note across
-  Precondition: invitationCode is valid and non-blank.
-  Precondition: no existing hiker is registered with this email.
-end note
-
 @enduml

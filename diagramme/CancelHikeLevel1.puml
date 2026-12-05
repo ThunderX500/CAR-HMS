@@ -1,27 +1,32 @@
 @startuml
-actor HikeOrganizer
-participant "CAR-HMS" as System
-participant "HikeEventsFacade" as Facade
+title Annuler une randonnée — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur responsable / administrateur" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
+participant "AdministratorService" as Admin
+participant "NotificationService" as Notify
 
-HikeOrganizer -> System: sendQuery(query)
-System -> Facade: cancelHike(hikeId, cancelledBy, reason)
-
-alt hike exists, can be cancelled and reason is non-blank
-    Facade --> System: return CancellationRecord crecord
-    System --> HikeOrganizer: results
-else hike not found
-    Facade --> System: throws NoSuchElementException("Unknown hike event")
-    System --> HikeOrganizer: error
-else hike already cancelled or already started
-    Facade --> System: throws IllegalStateException
-    System --> HikeOrganizer: error
-else cancellation reason is blank
-    Facade --> System: throws IllegalArgumentException("Cancellation reason is mandatory")
-    System --> HikeOrganizer: error
+User -> App: cancelHike(query)
+App -> Hikes: viewHikeDetails(hikeId)
+Hikes --> App: HikeEvent ou erreur
+App -> Admin: isAdmin(cancelledBy)
+Admin --> App: Boolean
+alt Autorisé et motif non vide
+ App -> Hikes: cancelHike(hikeId, actor, reason)
+ alt Randonnée non commencée et non annulée
+  Hikes --> App: CancellationRecord
+  loop Chaque inscription précédemment active
+   App -> Notify: send(email, annulation, reason)
+  end
+  App --> User: CancellationRecord
+ else Déjà commencée ou annulée
+  Hikes --> App: exception
+  App --> User: erreur
+ end
+else Non autorisé, inconnue ou motif vide
+ App --> User: erreur
 end
-
-note across
-  We assume only hike organizers can cancel a Hike.
-  Precondition: actor is a HikeOrganizer.
-end note
 @enduml

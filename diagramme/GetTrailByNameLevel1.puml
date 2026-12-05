@@ -1,19 +1,19 @@
 @startuml
-actor HikeOrganizer
-participant "CAR-HMS" as System
-participant "TrailApplicationService" as Service
+title Consulter un sentier par nom — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur / appelant" as User
+participant "TrailController" as Controller
+participant "TrailApplicationService" as Trails
 
-HikeOrganizer -> System: sendQuery(query)
-
-System -> Service: getTrailByName(name)
-
-alt trail found
-    Service --> System: return TrailDTO t_dto
-else trail not found
-    Service -> Service: log info "No trail found in the CCN catalogue for name"
-    Service --> System: return null
+User -> Controller: getTrailByName(name)
+Controller -> Trails: getTrailByName(name)
+alt Sentier trouvé
+ Trails --> Controller: TrailDTO
+ Controller --> User: données
+else Inconnu
+ Trails --> Controller: null
+ Controller --> User: null
 end
-
-System --> HikeOrganizer: results
-
 @enduml

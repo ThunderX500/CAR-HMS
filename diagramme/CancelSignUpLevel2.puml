@@ -1,23 +1,75 @@
 @startuml
-participant "HikeEventsFacade" as Facade
-participant "HikeEvetsFactory" as Factory
-participant "HikeEventsRepository" as Repository
+title Annuler une inscription — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Randonneur" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
+database "HikeEventRepository\n(interface)" as Repo
+participant "HikeEvent" as Event
+participant "SignUp" as Signup
+participant "DomainEventEmitter" as Events
+participant "NotificationService" as Notify
 
-Facade -> Repository: findBySignupId(hiker, signupId)
-
-alt sign-up found
-    Repository --> Facade: return HikeEvent hike_event
-    Facade -> Facade: hike_event.cancel_signup()
-    alt hike accepts cancellations, deadline not passed and sign-up belongs to this hiker
-        Facade -> Facade: returns SignUpStatus signup_status (promotes first waitlisted sign-up if a confirmed place was freed)
-        Facade -> Repository: save(hike_event)
-    else hike status does not accept cancellations or deadline has passed
-        Facade -> Facade: throws IllegalStateException
-    else sign-up does not belong to this hiker
-        Facade -> Facade: throws IllegalArgumentException("Sign-up does not belong to hiker")
+alt listHikerSignUps(query)
+ User -> App: listHikerSignUps(query)
+ App -> Hikes: listHikerSignUps(email)
+ Hikes -> Repo: findByHiker(email)
+ Repo --> Hikes: List<HikeEvent>
+ loop Chaque randonnée
+  Hikes -> Event: signUpsOf(email)
+  Event --> Hikes: List<SignUp>
+ end
+ Hikes -> Hikes: filtrer actifs et trier requestedAt
+ Hikes --> App: liste
+ App --> User: liste
+else cancelSignUp(query)
+ User -> App: cancelSignUp(query)
+ App -> Hikes: findBySignUpId(id)
+ Hikes -> Repo: findBySignUpId(id)
+ Repo --> Hikes: HikeEvent ou null
+ Hikes --> App: HikeEvent ou null
+ alt Trouvée
+  App -> App: mémoriser premier en attente (hors id)
+  App -> Hikes: cancelSignUp(email, id)
+  Hikes -> Repo: findBySignUpId(id)
+  Repo --> Hikes: HikeEvent
+  Hikes -> Event: cancelSignUp(email, id, now)
+  alt Propriétaire correct, statut et échéance valides
+   Event -> Signup: changeStatus(CANCELLED)
+   opt Place confirmée libérée et liste non vide
+    Event -> Event: promoteFirstWaitlisted()
+    Event -> Signup: changeStatus(CONFIRMED) (premier)
+   end
+   Event -> Event: syncStatusWithOccupancy()
+   Event --> Hikes: CANCELLED
+   Hikes -> Repo: save(event)
+   Hikes -> Events: emit(SignUpStatusChanged, id, CANCELLED)
+   opt Promotion
+    Hikes -> Events: emit(SignUpStatusChanged, promotedId, CONFIRMED)
+   end
+   opt Places disponibles et statut changé
+    Hikes -> Events: emit(HikeStatusChanged, FULL, OPEN)
+   end
+   Hikes --> App: CANCELLED
+   opt Candidat à la promotion
+    App -> Hikes: viewHikeDetails(hikeId)
+    Hikes -> Repo: findById(hikeId)
+    Repo --> Hikes: HikeEvent
+    Hikes --> App: HikeEvent
+    opt Candidat désormais confirmé
+     App -> Notify: send(email, promotion)
     end
-else sign-up not found
-    Repository --> Facade: throws NoSuchElementException("Unknown sign-up")
+   end
+   App --> User: CANCELLED
+  else Règle violée
+   Event --> Hikes: exception
+   Hikes --> App: exception
+   App --> User: erreur
+  end
+ else Inscription inconnue
+  App --> User: erreur
+ end
 end
-
 @enduml

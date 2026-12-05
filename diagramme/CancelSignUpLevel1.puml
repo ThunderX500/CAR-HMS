@@ -1,24 +1,38 @@
 @startuml
-actor Hiker
-participant "CAR-HMS" as System
-participant "HikeEventsFacade" as Facade
+title Annuler une inscription — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Randonneur" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
+participant "NotificationService" as Notify
 
-Hiker -> System: sendQuery(query)
-
-System -> Facade :cancelSignUp(hiker:EmailAddress, signUpId)
-
-alt sign-up exists, hike accepts cancellations, deadline not passed and sign-up belongs to this hiker
-    Facade --> System: return SignUpStatus object signup_status
-    System --> Hiker: result
-else sign-up not found
-    Facade --> System: throws NoSuchElementException("Unknown sign-up")
-    System --> Hiker: error
-else hike status does not accept cancellations or deadline has passed
-    Facade --> System: throws IllegalStateException
-    System --> Hiker: error
-else sign-up does not belong to this hiker
-    Facade --> System: throws IllegalArgumentException("Sign-up does not belong to hiker")
-    System --> Hiker: error
+alt Consulter ses inscriptions
+ User -> App: listHikerSignUps(query)
+ App -> Hikes: listHikerSignUps(email)
+ Hikes --> App: inscriptions actives
+ App --> User: liste
+else Annuler
+ User -> App: cancelSignUp(query)
+ App -> Hikes: findBySignUpId(id)
+ Hikes --> App: HikeEvent ou null
+ alt Inscription trouvée
+  App -> Hikes: cancelSignUp(email, id)
+  alt Annulation acceptée
+   Hikes --> App: CANCELLED
+   opt Premier en attente promu
+    App -> Hikes: viewHikeDetails(hikeId)
+    Hikes --> App: HikeEvent actualisé
+    App -> Notify: send(email promu, promotion)
+   end
+   App --> User: CANCELLED
+  else Échéance dépassée, mauvais propriétaire ou état interdit
+   Hikes --> App: erreur
+   App --> User: erreur
+  end
+ else Inconnue
+  App --> User: erreur
+ end
 end
-
 @enduml

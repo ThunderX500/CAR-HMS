@@ -1,23 +1,44 @@
 @startuml
-participant "HikerFacade" as Facade
-participant "HikerFactory" as Factory
-participant "HikerRepository" as Repository
+title Enregistrer un randonneur — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Visiteur membre" as User
+participant "ContractUseCases" as App
+participant "InvitationService" as Invite
+participant "HikerFacade" as Hikers
+database "HikerRepository\n(interface)" as Repo
+participant "HikerFactory\n(interface)" as Factory
+participant "DomainEventEmitter" as Events
 
-Facade -> Facade: registerHiker(invitationCode, email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
-
-alt invitation code is blank
-    Facade -> Facade: throws IllegalArgumentException("An invitation code is mandatory")
-else invitation code is valid
-    Facade -> Repository: findByEmail(email)
-    alt no existing hiker with this email
-        Repository --> Facade: return null
-        Facade -> Factory: createHiker(email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
-        Factory --> Facade: return Hiker hiker
-        Facade -> Repository: save(hiker)
-    else a hiker is already registered with this email
-        Repository --> Facade: return Hiker existing_hiker
-        Facade -> Facade: throws IllegalArgumentException("A hiker is already registered with this email")
-    end
+User -> App: registerHiker(query)
+App -> Invite: isUsable(code, email)
+Invite --> App: Boolean
+alt Code utilisable
+ App -> App: require(waiverAccepted)
+ App -> App: WaiverAcceptance.accept(dob, date, guardian)
+ alt Décharge et objets-valeurs valides
+  App -> Hikers: registerHiker(code, email, informations, waiver)
+  Hikers -> Hikers: require(code non vide)
+  Hikers -> Repo: findByEmail(email)
+  alt Email libre
+   Repo --> Hikers: null
+   Hikers -> Factory: createHiker(email, informations, waiver)
+   Factory --> Hikers: Hiker (ACTIVE)
+   Hikers -> Repo: save(hiker)
+   Hikers -> Events: emit(HikerRegistered, id, ACTIVE)
+   Hikers --> App: HikerId
+   App -> Invite: markUsed(code)
+   App --> User: HikerId
+  else Email déjà utilisé
+   Repo --> Hikers: Hiker
+   Hikers --> App: IllegalArgumentException
+   App --> User: erreur
+  end
+ else Informations invalides ou tuteur requis
+  App --> User: erreur
+ end
+else Invitation inconnue, utilisée ou autre courriel
+ App --> User: erreur
 end
-
 @enduml
