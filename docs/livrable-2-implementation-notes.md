@@ -4,7 +4,7 @@ Ce document de travail ne remplace pas le rapport de conception du groupe.
 
 ## Déclaration d'utilisation de l'IA générative
 
-ChatGPT (GPT-6.2) a été utilisé pour transposer les comportements déjà présents dans les contrats et les définitions d'étapes du groupe vers l'implémentation Kotlin des interfaces du livrable 1, extraire les interfaces des services externes existants et adapter les définitions d'étapes Cucumber pour appeler les commandes d'application. Les fabriques existantes ont également été converties en interfaces et leurs implémentations ont été déplacées vers les stubs de test conformément aux consignes. Les fichiers ont été examinés statiquement. La compilation et les tests Gradle restent à exécuter et à vérifier par l'équipe; aucune réussite de test n'est revendiquée.
+ChatGPT (GPT-6.2) a été utilisé pour transposer les comportements déjà présents dans les contrats et les définitions d'étapes du groupe vers l'implémentation Kotlin des interfaces du livrable 1, extraire les interfaces des services externes existants et adapter les définitions d'étapes Cucumber pour appeler les commandes d'application. Les fabriques existantes ont également été converties en interfaces et leurs implémentations ont été déplacées vers les stubs de test conformément aux consignes. Les fichiers ont été examinés statiquement. La compilation Kotlin et les tests Gradle ont ensuite été vérifiés par GitHub Actions : le job a terminé avec succès (`BUILD SUCCESSFUL`). Les 19 fichiers de contrats ont aussi fait l'objet d'une vérification statique de correspondance des étapes. Le groupe doit vérifier la conformité de l'implémentation à sa conception.
 
 Les diagrammes UML, les agrégats, les réalisations de cas d'utilisation de niveaux 1 et 2 et les décisions de conception doivent être réalisés et validés par le groupe, sans IA générative.
 
@@ -15,3 +15,10 @@ Depuis le dossier carhms : `./gradlew test` (Windows : `gradlew.bat test`). Vér
 ## Mise à jour de l'intégration
 
 L'IA a également ajouté le mécanisme technique d'émission des changements d'état déjà décrits dans les postconditions du livrable 1 et un stub d'enregistrement. Les diagrammes du groupe ont été copiés sans modification. Le contrat de rappel est conservé tant que la solution de référence ne justifie pas sa suppression. Le workflow de vérification a été créé après le début de l'implémentation; il ne constitue pas une preuve du bonus TDD.
+
+## Preuve d'exécution
+
+- [Exécution GitHub Actions réussie](https://github.com/ThunderX500/CAR-HMS/actions/runs/47460904525) : compilation Kotlin, compilation des tests et `./gradlew test`, avec rapport de tests archivé.
+- [Rapport des tests (artefact)](https://github.com/ThunderX500/CAR-HMS/actions/runs/47460904525/artifacts/15906404468).
+- Le workflow initial a servi à la vérification unique de la demande de fusion; le workflow final est uniquement manuel (`workflow_dispatch`). Aucun bonus TDD n'est revendiqué : le workflow a été ajouté après l'implémentation.
+- Le rapport d'exécution vérifie le code à la révision `43bc70ea6de0041ef80894919e3f89634f10dca6`; les changements suivants concernent seulement cette note et le déclencheur du workflow.
