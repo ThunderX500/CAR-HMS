@@ -1,0 +1,32 @@
+@startuml
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+left to right direction
+title Weather — generic external service
+interface WeatherService {
+  + forecastAt(location: TrailheadLocation, date: LocalDate): Forecast
+}
+enum Forecast <<value object>> {
+  CLEAR
+  RAIN
+  SNOW
+  + adverse: Boolean
+}
+class TrailheadLocation <<value object>> {
+  + description: String
+  + latitude: Double
+  + longitude: Double
+}
+class ContractUseCases <<application orchestration>>
+ContractUseCases "1" --> "1" WeatherService : obtains forecast
+WeatherService ..> Forecast : returns
+WeatherService ..> TrailheadLocation : input
+note bottom of WeatherService
+  External port in application.services.
+  No locally persisted weather entity or aggregate.
+  Unavailable forecasts do not prevent reminder delivery.
+end note
+@enduml

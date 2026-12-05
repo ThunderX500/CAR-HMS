@@ -1,0 +1,20 @@
+@startuml
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+left to right direction
+title Notifications — generic external service
+interface NotificationService {
+  + send(recipient: String, kind: String, body: String = ""): Unit
+}
+class ContractUseCases <<application orchestration>>
+ContractUseCases "1" --> "1" NotificationService : delegates delivery
+note bottom of NotificationService
+  External port in application.services.
+  No locally persisted notification entity or aggregate.
+  Kinds: confirmation, liste-attente, promotion,
+  annulation, rappel. Test implementation: RecordingNotifier.
+end note
+@enduml
