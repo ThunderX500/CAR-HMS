@@ -1,22 +1,36 @@
 @startuml
-participant "HikeEventsFacade" as Facade
-participant "HikeEvetsFactory" as Factory
-participant "HikeEventsRepository" as Repository
+title Fermer une randonnée — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Processus automatique" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
+database "HikeEventRepository\n(interface)" as Repo
+participant "HikeEvent" as Event
+participant "DomainEventEmitter" as Events
 
-Facade -> Facade: closeHike(hikeId, closedBy)
-Facade -> Repository: requireHike(hikeId)
-
-alt hike found
-    Repository --> Facade: return HikeEvent hike_event
-    Facade -> Facade: hike_event.close()
-    alt status is OPEN or FULL and deadline is reached
-        Facade -> Facade: returns StatusChangeRecord status_change_record
-        Facade -> Repository: save(hike_event)
-    else status does not allow closing or deadline not yet reached
-        Facade -> Facade: throws IllegalStateException
-    end
-else hike not found
-    Repository --> Facade: throws NoSuchElementException("Unknown hike event")
+User -> App: closeHike(query)
+App -> Hikes: closeHike(hikeId, ActorRef.process("fermeture-automatique"))
+Hikes -> Repo: findById(hikeId)
+alt Randonnée trouvée
+ Repo --> Hikes: HikeEvent
+ Hikes -> Event: close(closedBy, now)
+ alt OPEN ou FULL et échéance atteinte
+  Event -> Event: recordStatusChange(CLOSED, actor, now)
+  Event --> Hikes: StatusChangeRecord
+  Hikes -> Repo: save(event)
+  Hikes -> Events: emit(HikeStatusChanged, from, CLOSED)
+  Hikes --> App: StatusChangeRecord
+  App --> User: résultat
+ else État interdit ou échéance non atteinte
+  Event --> Hikes: IllegalStateException
+  Hikes --> App: exception
+  App --> User: erreur
+ end
+else Inconnue
+ Repo --> Hikes: null
+ Hikes --> App: NoSuchElementException
+ App --> User: erreur
 end
-
 @enduml

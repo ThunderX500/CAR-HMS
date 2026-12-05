@@ -1,19 +1,14 @@
 @startuml
-actor HikeOrganizer
-participant "CAR-HMS" as System
-participant "TrailApplicationService" as Service
+title Consulter les sentiers CCN — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur / appelant" as User
+participant "TrailController" as Controller
+participant "TrailApplicationService" as Trails
 
-HikeOrganizer -> System: sendQuery(query)
-
-System -> Service: getAllTrails()
-
-alt catalogue has trails
-    Service --> System: return List<TrailDTO> t_dto
-else catalogue is empty
-    Service -> Service: log warning "The CCN catalogue returned no trails"
-    Service --> System: return empty List<TrailDTO>
-end
-
-System --> HikeOrganizer: results
-
+User -> Controller: getAllTrails()
+Controller -> Trails: getAllTrails()
+Trails --> Controller: List<TrailDTO> (triée, éventuellement vide)
+Controller --> User: liste
 @enduml

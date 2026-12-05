@@ -1,17 +1,26 @@
 @startuml
+title Consulter un sentier par nom — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur / appelant" as User
+participant "TrailController" as Controller
+participant "TrailApplicationService" as Trails
+participant "CcnTrailApi" as Api
+participant "Trail" as Trail
 
-participant "TrailApplicationService" as Service
-participant "CcnApi" as API
-
-Service -> Service :getTrailByName(name)
-
-Service -> API: getTrailByName(name)
-
-alt trail found
-    API --> Service: return Trail trail
-else trail not found
-    API --> Service: return null
-    Service -> Service: log info "No trail found in the CCN catalogue for name"
+User -> Controller: getTrailByName(name)
+Controller -> Trails: getTrailByName(name)
+Trails -> Trails: construire TrailName(name)
+Trails -> Api: getTrailByName(TrailName)
+alt Trouvé
+ Api --> Trails: Trail
+ Trails -> Trails: trail.toDTO()
+ Trails --> Controller: TrailDTO
+else Inconnu
+ Api --> Trails: null
+ Trails -> Trails: logger.info()
+ Trails --> Controller: null
 end
-
+Controller --> User: résultat
 @enduml

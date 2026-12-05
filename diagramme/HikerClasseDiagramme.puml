@@ -1,56 +1,160 @@
 @startuml
-
-class Hiker {
-  - id: HikerId
-  - email: EmailAddress
-  - name: PersonName
-  - phone: PhoneNumber
-  - homeAddress: HomeAddress
-  - dateOfBirth: DateOfBirth
-  - emergencyContact: EmergencyContact
-  - skillLevel: Difficulty
-  - waiver: WaiverAcceptance
-  - membershipStatus: MembershipStatus
-  - membershipChanges: List<MembershipChange>
-  - certificationRegistration: CertificationRegistration
-  + membershipHistory: List<MembershipChange>
-  + certification: LeaderCertification
-  + isOrganizer: Boolean
-  + canSignUpForHikes: Boolean
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+left to right direction
+title Hikers — supporting domain
+package "Hiker aggregate" {
+class Hiker <<aggregate root>> {
+  + id: HikerId
+  + email: EmailAddress
+  + name: PersonName
+  + phone: PhoneNumber
+  + homeAddress: HomeAddress
+  + dateOfBirth: DateOfBirth
+  + emergencyContact: EmergencyContact
+  + skillLevel: Difficulty
+  + waiver: WaiverAcceptance
+  + membershipStatus: MembershipStatus
+  - membershipChanges: MutableList<MembershipChange>
+  - certificationRegistration: CertificationRegistration?
+  + /membershipHistory: List<MembershipChange>
+  + /certification: LeaderCertification?
+  + /isOrganizer: Boolean
+  + /canSignUpForHikes: Boolean
   + ageOn(today: LocalDate): Int
   + isMinorOn(today: LocalDate): Boolean
   + canJoinHikeOfDifficulty(trail: Difficulty): Boolean
   + canOrganizeHikeOfDifficulty(trail: Difficulty, on: LocalDate): Boolean
-  + updateInfo(name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, emergencyContact: EmergencyContact, skillLevel: Difficulty): void
+  + updateInfo(name: PersonName?, phone: PhoneNumber?, homeAddress: HomeAddress?, emergencyContact: EmergencyContact?, skillLevel: Difficulty?): Unit
   + changeMembershipStatus(membershipStatus: MembershipStatus, actor: EmailAddress, occurredAt: LocalDateTime): MembershipChange
   + registerCertification(certification: LeaderCertification, actor: EmailAddress, occurredAt: LocalDateTime): LeaderCertification
 }
-
-class HikerFacade {
+class HikerId <<value object>> {
+  + value: String
+}
+class EmailAddress <<value object>> {
+  + value: String
+}
+class PersonName <<value object>> {
+  + firstName: String
+  + lastName: String
+  + /fullName: String
+}
+class PhoneNumber <<value object>> {
+  + value: String
+}
+class HomeAddress <<value object>> {
+  + value: String
+}
+class DateOfBirth <<value object>> {
+  + value: LocalDate
+}
+class EmergencyContact <<value object>> {
+  + name: String
+  + phone: PhoneNumber
+}
+class WaiverAcceptance <<value object>> {
+  + acceptedOn: LocalDate
+  + legalGuardianName: String?
+  + /isSignedByGuardian: Boolean
+}
+class CertificationNumber <<value object>> {
+  + value: String
+}
+class CertificationValidity <<value object>> {
+  + issuedOn: LocalDate
+  + expiresOn: LocalDate
+}
+class LeaderCertification <<value object>> {
+  + number: CertificationNumber
+  + validity: CertificationValidity
+  + organizerLevel: Difficulty
+}
+class MembershipChange <<value object>> {
+  + from: MembershipStatus
+  + to: MembershipStatus
+  + actor: EmailAddress
+  + occurredAt: LocalDateTime
+}
+class CertificationRegistration <<value object>> {
+  + certification: LeaderCertification
+  + actor: EmailAddress
+  + occurredAt: LocalDateTime
+}
+enum MembershipStatus <<value object>> {
+  ACTIVE
+  EXPIRED
+  SUSPENDED
+}
+enum Difficulty <<value object>> {
+  EASY
+  MODERATE
+  DIFFICULT
+  VERY_DIFFICULT
+}
+}
+interface HikerFactory {
+  + createHiker(email: EmailAddress, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, dateOfBirth: DateOfBirth, emergencyContact: EmergencyContact, skillLevel: Difficulty, waiver: WaiverAcceptance): Hiker
+}
+interface HikerRepository {
+  + save(hiker: Hiker): Unit
+  + findById(hikerId: HikerId): Hiker?
+  + findByEmail(email: EmailAddress): Hiker?
+}
+class HikerFacade <<facade>> {
   - factory: HikerFactory
   - repository: HikerRepository
   - clock: Clock
+  - events: DomainEventEmitter
   + registerHiker(invitationCode: String, email: EmailAddress, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, dateOfBirth: DateOfBirth, emergencyContact: EmergencyContact, skillLevel: Difficulty, waiver: WaiverAcceptance): HikerId
   + viewHikerDetails(hikerId: HikerId, requestedBy: EmailAddress): Hiker
-  + updateHikerInfo(hikerId: HikerId, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, emergencyContact: EmergencyContact, skillLevel: Difficulty): Hiker
+  + updateHikerInfo(hikerId: HikerId, name: PersonName?, phone: PhoneNumber?, homeAddress: HomeAddress?, emergencyContact: EmergencyContact?, skillLevel: Difficulty?): Hiker
   + updateMembershipStatus(hikerId: HikerId, membershipStatus: MembershipStatus, updatedBy: EmailAddress): Hiker
   + registerLeaderCertification(hikerId: HikerId, certification: LeaderCertification, registeredBy: EmailAddress): Hiker
-  - requireHiker(hikerId: HikerId): Hiker
+  + findByEmail(email: EmailAddress): Hiker?
 }
-
-class HikerFactory {
-  + createHiker(email: EmailAddress, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, dateOfBirth: DateOfBirth, emergencyContact: EmergencyContact, skillLevel: Difficulty, waiver: WaiverAcceptance): Hiker
+interface DomainEventEmitter {
+  + emit(event: DomainStateChange): Unit
 }
-
-interface HikerRepository {
-  + save(hiker: Hiker): void
-  + findById(hikerId: HikerId): Hiker
-  + findByEmail(email: EmailAddress): Hiker
+class DomainStateChange <<domain event>> {
+  + aggregateId: String
+  + operation: String
+  + occurredAt: LocalDateTime
+  + subjectId: String
+  + previousState: String?
+  + newState: String?
 }
-
-HikerFacade "1" --> "1" HikerRepository
+DomainEventEmitter ..> DomainStateChange : emits
+Hiker "1" *-- "1" HikerId
+Hiker "1" *-- "1" EmailAddress
+Hiker "1" *-- "1" PersonName
+Hiker "1" *-- "1" PhoneNumber
+Hiker "1" *-- "1" HomeAddress
+Hiker "1" *-- "1" DateOfBirth
+Hiker "1" *-- "1" EmergencyContact
+Hiker "1" *-- "1" WaiverAcceptance
+Hiker "1" *-- "0..*" MembershipChange
+Hiker "1" *-- "0..1" CertificationRegistration
+EmergencyContact "1" *-- "1" PhoneNumber
+CertificationRegistration "1" *-- "1" LeaderCertification
+LeaderCertification "1" *-- "1" CertificationNumber
+LeaderCertification "1" *-- "1" CertificationValidity
+Hiker "1" --> "1" MembershipStatus
+Hiker "1" --> "1" Difficulty
+LeaderCertification "1" --> "1" Difficulty
+MembershipChange "1" --> "1" MembershipStatus : from
+MembershipChange "1" --> "1" MembershipStatus : to
+MembershipChange "1" *-- "1" EmailAddress : actor
+CertificationRegistration "1" *-- "1" EmailAddress : actor
 HikerFacade "1" --> "1" HikerFactory
-HikerFacade "1" ..> "*" Hiker : returns Hiker objects built by factory
-HikerRepository --> "1" Hiker : returns created objects to Facade
-
+HikerFacade "1" --> "1" HikerRepository
+HikerFacade "1" --> "1" DomainEventEmitter
+HikerFactory ..> Hiker : creates
+HikerRepository ..> Hiker : stores and retrieves
+note bottom of DomainStateChange
+  Operations: HikerRegistered, HikerInfoUpdated,
+  MembershipStatusChanged, LeaderCertificationRegistered.
+end note
 @enduml

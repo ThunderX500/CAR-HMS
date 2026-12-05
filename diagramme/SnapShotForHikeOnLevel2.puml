@@ -1,23 +1,37 @@
 @startuml
-participant "TrailApplicationService" as Service
-participant "CcnApi" as API
+title Obtenir un instantané de sentier — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+participant "ContractUseCases" as App
+participant "TrailApplicationService" as Trails
+participant "CcnTrailApi" as Api
+participant "Trail" as Trail
 
-Service -> Service: snapshotForHikeOn(trailName,Date)
-
-Service -> API: getTrailByName(trailName)
-
-alt trail not found
-    API --> Service: return null
-    Service -> Service: log warning "Unknown trail" and return null
-else trail found
-    API --> Service: return Trail trail
-    alt trail does not permit hiking
-        Service -> Service: log warning "Hiking is not permitted on trail" and return null
-    else hike date is outside the trail's opening season
-        Service -> Service: log warning "date falls outside the opening season" and return null
-    else trail permits hiking and date is within the opening season
-        Service -> Service: trail.snapshot() returns TrailSnapshot trail_snapshot
-    end
+App -> Trails: snapshotForHikeOn(trailName, date)
+Trails -> Api: getTrailByName(TrailName(trailName))
+alt Sentier inconnu
+ Api --> Trails: null
+ Trails -> Trails: logger.warn(unknown trail)
+ Trails --> App: null
+else Sentier trouvé
+ Api --> Trails: Trail
+ Trails -> Trail: permitsHiking
+ Trail --> Trails: Boolean
+ alt Randonnée interdite
+  Trails -> Trails: logger.warn(not permitted)
+  Trails --> App: null
+ else Permise
+  Trails -> Trail: isOpenOn(date)
+  Trail --> Trails: Boolean
+  alt Hors saison
+   Trails -> Trails: logger.warn(outside season)
+   Trails --> App: null
+  else Saison valide
+   Trails -> Trail: snapshot()
+   Trail --> Trails: TrailSnapshot
+   Trails --> App: TrailSnapshot
+  end
+ end
 end
-
 @enduml

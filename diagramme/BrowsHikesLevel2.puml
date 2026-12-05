@@ -1,31 +1,56 @@
 @startuml
-participant "HikeEventsFacade" as Facade
-participant "HikeEvetsFactory" as Factory
-participant "HikeEventsRepository" as Repository
+title Parcourir les randonnées — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Visiteur / randonneur" as User
+participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
+participant "HikeEventsFacade" as Hikes
+database "HikeEventRepository\n(interface)" as Repo
+participant "HikeEvent" as Event
 
-alt hiker gives skill level
-Facade -> Facade: listHikeMatchingSkillLevel(hiker,skillLevel)
-Facade -> Repository: listOpenHikes()
-Repository --> Facade: returns List<HikeEvent> hike_events
-Facade -> Facade : Filter() && isSuitableFor(hike_events.skill_level)
-
-else hiker has not specified skill level
-Facade -> Repository: listOpenHikes()
-Repository --> Facade: return List<HikeEvent> hike_events
-
-else hiker searches for specific hike
-Facade -> Facade: searchHike(trailName,Date,Difficulty)
-Facade -> Repository: listOpenHikes()
-Repository --> Facade: return List<HikeEvent> hike_events
-Facade -> Facade: Filter() && isSuitableFor(hike_events.skill_level)
-else hiker has hikeId
-Facade -> Facade: viewHikeDetails(hikeId)
-Facade -> Repository: requireHikeDetails(hikeId)
-alt hike found
-Repository --> Facade : return HikeEvent hike_event
-else hike not found
-Repository --> Facade : throws NoSuchElementException("Unknown hike event")
+alt listOpenHikes()
+ User -> App: listOpenHikes()
+ App -> Hikes: listOpenHikes()
+ Hikes -> Repo: findByStatus(OPEN)
+ Repo --> Hikes: List<HikeEvent>
+ Hikes -> Hikes: sort by schedule.startDateTime
+else searchHikes(query)
+ User -> App: searchHikes(query)
+ App -> App: convertir la difficulté si fournie
+ App -> Hikes: searchHikes(trailName, date, difficulty)
+ Hikes -> Hikes: listOpenHikes()
+ Hikes -> Repo: findByStatus(OPEN)
+ Repo --> Hikes: List<HikeEvent>
+ Hikes -> Hikes: tri puis filtres sentier, date, difficulté
+else viewHikeDetails(query)
+ User -> App: viewHikeDetails(query)
+ App -> Hikes: viewHikeDetails(hikeId)
+ Hikes -> Repo: findById(hikeId)
+ alt Trouvée
+  Repo --> Hikes: HikeEvent (avec occupancy)
+ else Inconnue
+  Repo --> Hikes: null
+  Hikes -> Hikes: lever NoSuchElementException
+ end
+else listHikesMatchingSkillLevel(query)
+ User -> App: listHikesMatchingSkillLevel(query)
+ App -> Hikers: findByEmail(email)
+ alt Randonneur trouvé
+  Hikers --> App: Hiker
+  App -> Hikes: listHikesMatchingSkillLevel(email, skillLevel)
+  Hikes -> Repo: findByStatus(OPEN)
+  Repo --> Hikes: List<HikeEvent>
+  loop Chaque randonnée ouverte
+   Hikes -> Event: isSuitableFor(skillLevel)
+   Event --> Hikes: Boolean
+  end
+ else Randonneur inconnu
+  Hikers --> App: null
+  App -> App: lever NoSuchElementException
+ end
 end
-end
-
+Hikes --> App: résultats / erreur si façade appelée
+App --> User: résultat ou erreur
 @enduml

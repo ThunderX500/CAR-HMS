@@ -1,43 +1,133 @@
 @startuml
-
-interface CcnTrailApi {
-  + getAllTrails(): List<Trail>
-  + getTrailByName(name: TrailName): Trail
-}
-
-class Trail {
-  - name: TrailName
-  - type: TrailType
-  - surface: TrailSurface
-  - difficulty: Difficulty
-  - openingSeason: OpeningSeason
-  - location: TrailLocation
-  - parking: ParkingAvailability
-  - route: TrailRoute
-  - trailhead: TrailheadLocation
-  - hikingPermission: HikingPermission
-  - publication: CcnPublication
-  + permitsHiking: Boolean
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+left to right direction
+title Trails — supporting domain
+package "CCN catalogue data (read-only)" {
+class Trail <<entity>> {
+  + name: TrailName
+  + type: TrailType
+  + surface: TrailSurface
+  + difficulty: Difficulty
+  + openingSeason: OpeningSeason
+  + location: TrailLocation
+  + parking: ParkingAvailability
+  + route: TrailRoute
+  + trailhead: TrailheadLocation
+  + hikingPermission: HikingPermission
+  + publication: CcnPublication
+  + /permitsHiking: Boolean
   + isOpenOn(date: LocalDate): Boolean
   + snapshot(): TrailSnapshot
 }
-
-class TrailApplicationService {
+class TrailName <<value object>> {
+  + value: String
+  + /normalized: String
+}
+class TrailSector <<value object>> {
+  + value: String
+}
+class TrailZone <<value object>> {
+  + value: String
+}
+class TrailLocation <<value object>> {
+  + sector: TrailSector
+  + zone: TrailZone
+}
+class OpeningSeason <<value object>> {
+  + from: MonthDay
+  + to: MonthDay
+  + /wrapsYearEnd: Boolean
+}
+class TrailRoute <<value object>> {
+  + lengthKm: Double
+  + elevationGainMeters: Int
+  + loop: Boolean
+}
+class TrailheadLocation <<value object>> {
+  + description: String
+  + latitude: Double
+  + longitude: Double
+}
+class CcnPublication <<value object>> {
+  + reference: String
+  + publishedOn: LocalDate
+}
+class TrailSnapshot <<value object>> {
+  + name: String
+  + difficulty: Difficulty
+  + trailhead: TrailheadLocation
+}
+enum TrailType <<value object>> {
+  FOOTPATH
+  MULTI_USE
+  BIKE_PATH
+  CROSS_COUNTRY_SKI
+  SNOWSHOE
+}
+enum TrailSurface <<value object>> {
+  NATURAL
+  GRAVEL
+  ASPHALT
+  BOARDWALK
+}
+enum Difficulty <<value object>> {
+  EASY
+  MODERATE
+  DIFFICULT
+  VERY_DIFFICULT
+}
+enum ParkingAvailability <<value object>> {
+  AVAILABLE
+  LIMITED
+  NONE
+}
+enum HikingPermission <<value object>> {
+  PERMITTED
+  NOT_PERMITTED
+}
+}
+interface CcnTrailApi {
+  + getAllTrails(): List<Trail>
+  + getTrailByName(name: TrailName): Trail?
+}
+class TrailApplicationService <<facade>> {
   - api: CcnTrailApi
   + getAllTrails(): List<TrailDTO>
-  + getTrailByName(name: String): TrailDTO
-  + snapshotForHikeOn(trailName: String, date: LocalDate): TrailSnapshot
+  + getTrailByName(name: String): TrailDTO?
+  + snapshotForHikeOn(trailName: String, date: LocalDate): TrailSnapshot?
 }
-
-class TrailController {
+class TrailController <<controller>> {
   - applicationService: TrailApplicationService
   + getAllTrails(): List<TrailDTO>
-  + getTrailByName(name: String): TrailDTO
+  + getTrailByName(name: String): TrailDTO?
 }
-
+class TrailDTO <<DTO>>
+Trail "1" *-- "1" TrailName
+Trail "1" *-- "1" OpeningSeason
+Trail "1" *-- "1" TrailLocation
+Trail "1" *-- "1" TrailRoute
+Trail "1" *-- "1" TrailheadLocation
+Trail "1" *-- "1" CcnPublication
+Trail "1" --> "1" TrailType
+Trail "1" --> "1" TrailSurface
+Trail "1" --> "1" Difficulty
+Trail "1" --> "1" ParkingAvailability
+Trail "1" --> "1" HikingPermission
+TrailLocation "1" *-- "1" TrailSector
+TrailLocation "1" *-- "1" TrailZone
+TrailSnapshot "1" *-- "1" TrailheadLocation
+TrailSnapshot "1" --> "1" Difficulty
+Trail ..> TrailSnapshot : creates immutable snapshot
 TrailController "1" --> "1" TrailApplicationService
 TrailApplicationService "1" --> "1" CcnTrailApi
-CcnTrailApi ..> "*" Trail : returns Trail objects from the CCN catalogue
-TrailApplicationService ..> Trail : reads Trail, builds TrailSnapshot
-
+CcnTrailApi ..> Trail : reads external catalogue
+TrailApplicationService ..> TrailDTO : maps
+TrailApplicationService ..> TrailSnapshot : returns
+note bottom of Trail
+  Identity in current catalogue: TrailName.
+  No locally managed persistent aggregate, factory or repository.
+end note
 @enduml

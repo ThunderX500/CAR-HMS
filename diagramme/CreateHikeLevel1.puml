@@ -1,21 +1,26 @@
 @startuml
-actor HikeOrganizer
-participant "CAR-HMS" as System
-participant "HikeEventsFacade" as Facade
+title Créer une randonnée — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur" as User
+participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
+participant "TrailApplicationService" as Trails
+participant "HikeEventsFacade" as Hikes
 
-HikeOrganizer -> System: sendQuery(query)
-System -> Facade: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
-
-alt hike data is valid
-    Facade --> System: return HikeEventId hike_id
-    System --> HikeOrganizer: results
-else hike data is invalid (blank title, non-positive capacity, sign-up window not matching the hike date, etc.)
-    Facade --> System: throws IllegalArgumentException
-    System --> HikeOrganizer: error
+User -> App: createHike(query)
+App -> App: valider description non vide
+App -> Hikers: findByEmail(organizerEmail)
+Hikers --> App: Hiker ou null
+App -> Trails: snapshotForHikeOn(trailName, date) (si organisateur trouvé)
+Trails --> App: TrailSnapshot ou null
+alt Organisateur admissible, sentier ouvert et permis
+ App -> App: valider certification à la date, niveau, données et délai
+ App -> Hikes: createHike(organizerRef, title, description, snapshot, schedule, window, capacity)
+ Hikes --> App: HikeEventId
+ App --> User: HikeEventId
+else Organisateur/certification/niveau/sentier/données invalides
+ App --> User: erreur; aucune création
 end
-
-note across
-  We assume only hike organizers can create a Hike.
-  Precondition: actor is a HikeOrganizer.
-end note
 @enduml

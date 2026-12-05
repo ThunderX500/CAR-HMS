@@ -1,24 +1,58 @@
 @startuml
-participant "HikeEventsFacade" as Facade
-participant "HikeEvetsFactory" as Factory
-participant "HikeEventsRepository" as Repository
+title Annuler une randonnée — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Organisateur responsable / administrateur" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
+participant "AdministratorService" as Admin
+database "HikeEventRepository\n(interface)" as Repo
+participant "HikeEvent" as Event
+participant "SignUp" as Signup
+participant "DomainEventEmitter" as Events
+participant "NotificationService" as Notify
 
-Facade -> Facade: cancelHike(hikeId,cancelledBy,reason)
-Facade -> Repository : requireHike(hikeId)
-
-alt hike found
-    Repository --> Facade: return HikeEvent hike_event
-    Facade -> Facade: hike_event.cancel()
-    alt status allows cancelling, hike has not started and reason is non-blank
-        Facade -> Facade: returns CancellationRecord crecord
-        Facade -> Repository: save(hike_event)
-    else status does not allow cancelling or hike already started
-        Facade -> Facade: throws IllegalStateException
-    else cancellation reason is blank
-        Facade -> Facade: throws IllegalArgumentException("Cancellation reason is mandatory")
-    end
-else hike not found
-    Repository --> Facade: throws NoSuchElementException("Unknown hike event")
+User -> App: cancelHike(query)
+App -> Hikes: viewHikeDetails(hikeId)
+Hikes -> Repo: findById(hikeId)
+Repo --> Hikes: HikeEvent ou null
+Hikes --> App: HikeEvent ou exception
+alt Randonnée trouvée
+ App -> Admin: isAdmin(cancelledBy)
+ Admin --> App: Boolean
+ alt Admin ou organisateur responsable et motif valide
+  App -> App: mémoriser destinataires actifs
+  App -> Hikes: cancelHike(hikeId, actor, reason)
+  Hikes -> Repo: findById(hikeId)
+  Repo --> Hikes: HikeEvent
+  Hikes -> Event: cancel(actor, reason, now)
+  alt Non commencée et non annulée
+   Event -> Event: créer CancellationRecord
+   Event -> Event: recordStatusChange(CANCELLED, actor, now)
+   loop Inscription confirmée ou en attente
+    Event -> Signup: changeStatus(CANCELLED)
+   end
+   Event --> Hikes: CancellationRecord
+   Hikes -> Repo: save(event)
+   Hikes -> Events: emit(HikeStatusChanged, from, CANCELLED)
+   loop Chaque inscription modifiée
+    Hikes -> Events: emit(SignUpStatusChanged, id, CANCELLED)
+   end
+   Hikes --> App: CancellationRecord
+   loop Destinataires actifs avant annulation
+    App -> Notify: send(email, annulation, reason)
+   end
+   App --> User: CancellationRecord
+  else Annulation interdite
+   Event --> Hikes: IllegalStateException
+   Hikes --> App: exception
+   App --> User: erreur
+  end
+ else Non autorisé ou motif vide
+  App --> User: erreur
+ end
+else Randonnée inconnue
+ App --> User: erreur
 end
-
 @enduml

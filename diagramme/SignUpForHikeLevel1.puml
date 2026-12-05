@@ -1,24 +1,36 @@
 @startuml
-actor Hiker
-participant "CAR-HMS" as System
-participant "HikeEventsFacade" as Facade
+title S'inscrire à une randonnée — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Randonneur" as User
+participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
+participant "HikeEventsFacade" as Hikes
+participant "NotificationService" as Notify
 
-Hiker -> System: sendQuery(query)
-
-System -> Facade: signUpForHike(hiker,HikerRef,hikeId,requestedAt)
-
-alt hike exists, accepts sign-ups, deadline not passed and hiker has no active sign-up
-    Facade --> System: return SignupId signupId
-    System --> Hiker: results
-else hike not found
-    Facade --> System: throws NoSuchElementException("Unknown hike event")
-    System --> Hiker: error
-else hike does not accept sign-ups or deadline has passed
-    Facade --> System: throws IllegalStateException
-    System --> Hiker: error
-else hiker already has an active sign-up for this hike
-    Facade --> System: throws IllegalArgumentException("Hiker already has an active sign-up")
-    System --> Hiker: error
+User -> App: signUpForHike(query)
+App -> Hikers: findByEmail(email)
+Hikers --> App: Hiker ou null
+App -> Hikes: viewHikeDetails(hikeId) (si membre trouvé)
+Hikes --> App: HikeEvent ou erreur
+alt Membre actif, difficulté admissible
+ App -> Hikes: signUpForHike(hikerRef, hikeId, requestedAt)
+ alt Inscription acceptée
+  Hikes --> App: SignUpId
+  App -> Hikes: viewHikeDetails(hikeId)
+  Hikes --> App: HikeEvent actualisé
+  alt Confirmée
+   App -> Notify: send(email, confirmation)
+  else Liste d'attente
+   App -> Notify: send(email, liste-attente, position)
+  end
+  App --> User: SignUpId
+ else Fermée, échéance dépassée ou doublon
+  Hikes --> App: erreur
+  App --> User: erreur
+ end
+else Membre inconnu/inactif, difficulté excessive ou randonnée inconnue
+ App --> User: erreur
 end
-
 @enduml

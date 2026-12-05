@@ -1,74 +1,218 @@
 @startuml
-
-class HikeEvent {
-  - id: HikeEventId
-  - organizer: OrganizerRef
-  - title: HikeTitle
-  - description: String
-  - trail: TrailSnapshot
-  - schedule: HikeSchedule
-  - signUpWindow: SignUpWindow
-  - capacity: HikeEventCapacity
-  - history: List<StatusChangeRecord>
-  - signUps: List<SignUp>
-  - cancellation: CancellationRecord
-  + status: HikeStatus
-  + statusHistory: List<StatusChangeRecord>
-  + cancellationRecord: CancellationRecord
-  + occupancy: Occupancy
-  + activeSignUps: List<SignUp>
-  + waitlist: List<SignUp>
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+left to right direction
+title Hike Events — core domain
+package "HikeEvent aggregate" {
+class HikeEvent <<aggregate root>> {
+  + id: HikeEventId
+  + organizer: OrganizerRef
+  + title: HikeTitle
+  + description: String
+  + trail: TrailSnapshot
+  + schedule: HikeSchedule
+  + signUpWindow: SignUpWindow
+  + capacity: HikeEventCapacity
+  - history: MutableList<StatusChangeRecord>
+  - signUps: MutableList<SignUp>
+  - cancellation: CancellationRecord?
+  + /status: HikeStatus
+  + /statusHistory: List<StatusChangeRecord>
+  + /cancellationRecord: CancellationRecord?
+  + /occupancy: Occupancy
+  + /activeSignUps: List<SignUp>
+  + /waitlist: List<SignUp>
+  + isCompletedOn(date: LocalDate): Boolean
   + signUpsOf(hiker: EmailAddress): List<SignUp>
-  + waitlistPositionOf(signUpId: SignUpId): WaitlistPosition
+  + waitlistPositionOf(signUpId: SignUpId): WaitlistPosition?
   + isSuitableFor(skillLevel: Difficulty): Boolean
   + register(signUpId: SignUpId, hiker: HikerRef, requestedAt: SignUpTime): SignUp
   + cancelSignUp(hiker: EmailAddress, signUpId: SignUpId, occurredAt: LocalDateTime): SignUpStatus
   + close(closedBy: ActorRef, occurredAt: LocalDateTime): StatusChangeRecord
   + cancel(cancelledBy: ActorRef, reason: String, occurredAt: LocalDateTime): CancellationRecord
-  - promoteFirstWaitlisted(): void
-  - syncStatusWithOccupancy(actor: ActorRef, occurredAt: LocalDateTime): void
-  - recordStatusChange(target: HikeStatus, actor: ActorRef, occurredAt: LocalDateTime): StatusChangeRecord
 }
-
+class SignUp <<entity>> {
+  + id: SignUpId
+  + hikeId: HikeEventId
+  + hiker: HikerRef
+  + requestedAt: SignUpTime
+  + status: SignUpStatus
+  + changeStatus(target: SignUpStatus): Unit
+}
+class HikeEventId <<value object>> {
+  + value: String
+}
+class SignUpId <<value object>> {
+  + value: String
+}
+class EmailAddress <<value object>> {
+  + value: String
+}
+class HikerRef <<value object>> {
+  + email: EmailAddress
+  + displayName: String
+}
+class OrganizerRef <<value object>> {
+  + email: EmailAddress
+  + displayName: String
+}
+class HikeTitle <<value object>> {
+  + value: String
+}
+class HikeSchedule <<value object>> {
+  + date: LocalDate
+  + startTime: LocalTime
+  + expectedDuration: Duration
+}
+class SignUpWindow <<value object>> {
+  + hikeDate: LocalDate
+  + deadline: LocalDate
+}
+class HikeEventCapacity <<value object>> {
+  + capacity: Int
+}
+class Occupancy <<value object>> {
+  + capacity: HikeEventCapacity
+  + confirmedCount: Int
+  + /remainingPlaces: Int
+  + /isFull: Boolean
+  + /hasFreePlaces: Boolean
+}
+class SignUpTime <<value object>> {
+  + value: LocalDateTime
+}
+class WaitlistPosition <<value object>> {
+  + value: Int
+}
+class ActorRef <<value object>> {
+  + kind: ActorKind
+  + identifier: String
+}
+class StatusChangeRecord <<value object>> {
+  + from: HikeStatus?
+  + to: HikeStatus
+  + actor: ActorRef
+  + occurredAt: LocalDateTime
+}
+class CancellationRecord <<value object>> {
+  + reason: String
+  + actor: ActorRef
+  + occurredAt: LocalDateTime
+}
+enum HikeStatus <<value object>> {
+  OPEN
+  FULL
+  CLOSED
+  CANCELLED
+}
+enum SignUpStatus <<value object>> {
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+enum ActorKind <<value object>> {
+  USER
+  PROCESS
+}
+enum Difficulty <<value object>> {
+  EASY
+  MODERATE
+  DIFFICULT
+  VERY_DIFFICULT
+}
+}
+class TrailSnapshot <<value object>> {
+  + name: String
+  + difficulty: Difficulty
+  + trailhead: TrailheadLocation
+}
+class TrailheadLocation <<value object>> {
+  + description: String
+  + latitude: Double
+  + longitude: Double
+}
+interface HikeEventsFactory {
+  + createHike(organizer: OrganizerRef, title: HikeTitle, description: String, trail: TrailSnapshot, schedule: HikeSchedule, signUpWindow: SignUpWindow, capacity: HikeEventCapacity): HikeEvent
+  + nextSignUpId(): SignUpId
+}
 interface HikeEventRepository {
-  + save(hikeEvent: HikeEvent): void
-  + findById(hikeId: HikeEventId): HikeEvent
+  + save(hikeEvent: HikeEvent): Unit
+  + findById(hikeId: HikeEventId): HikeEvent?
   + findByStatus(status: HikeStatus): List<HikeEvent>
-  + findBySignUpId(signUpId: SignUpId): HikeEvent
+  + findBySignUpId(signUpId: SignUpId): HikeEvent?
   + findByHiker(hiker: EmailAddress): List<HikeEvent>
 }
-
-class HikeEventsFacade {
+class HikeEventsFacade <<facade>> {
   - factory: HikeEventsFactory
   - repository: HikeEventRepository
   - clock: Clock
+  - events: DomainEventEmitter
   + createHike(organizer: OrganizerRef, title: HikeTitle, description: String, trail: TrailSnapshot, schedule: HikeSchedule, signUpWindow: SignUpWindow, capacity: HikeEventCapacity): HikeEventId
   + closeHike(hikeId: HikeEventId, closedBy: ActorRef): StatusChangeRecord
   + cancelHike(hikeId: HikeEventId, cancelledBy: ActorRef, reason: String): CancellationRecord
   + listOpenHikes(): List<HikeEvent>
-  + searchHikes(trailName: String, date: LocalDate, difficulty: Difficulty): List<HikeEvent>
+  + searchHikes(trailName: String?, date: LocalDate?, difficulty: Difficulty?): List<HikeEvent>
   + viewHikeDetails(hikeId: HikeEventId): HikeEvent
   + getOccupancy(hikeId: HikeEventId): Occupancy
   + listHikesMatchingSkillLevel(hiker: EmailAddress, skillLevel: Difficulty): List<HikeEvent>
   + signUpForHike(hiker: HikerRef, hikeId: HikeEventId, requestedAt: SignUpTime): SignUpId
   + listHikerSignUps(hiker: EmailAddress): List<SignUp>
   + cancelSignUp(hiker: EmailAddress, signUpId: SignUpId): SignUpStatus
-  - requireHike(hikeId: HikeEventId): HikeEvent
+  + findBySignUpId(signUpId: SignUpId): HikeEvent?
 }
-
-class SignUp {
-  - id: SignUpId
-  - hikeId: HikeEventId
-  - hiker: HikerRef
-  - requestedAt: SignUpTime
-  - status: SignUpStatus
-  + changeStatus(target: SignUpStatus): void
+interface DomainEventEmitter {
+  + emit(event: DomainStateChange): Unit
 }
-
-HikeEventsFacade "1" --> "1" HikeEventRepository
+class DomainStateChange <<domain event>> {
+  + aggregateId: String
+  + operation: String
+  + occurredAt: LocalDateTime
+  + subjectId: String
+  + previousState: String?
+  + newState: String?
+}
+DomainEventEmitter ..> DomainStateChange : emits
+HikeEvent "1" *-- "1" HikeEventId
+HikeEvent "1" *-- "1" OrganizerRef
+HikeEvent "1" *-- "1" HikeTitle
+HikeEvent "1" *-- "1" TrailSnapshot
+HikeEvent "1" *-- "1" HikeSchedule
+HikeEvent "1" *-- "1" SignUpWindow
+HikeEvent "1" *-- "1" HikeEventCapacity
+HikeEvent "1" *-- "0..*" SignUp
+HikeEvent "1" *-- "1..*" StatusChangeRecord
+HikeEvent "1" *-- "0..1" CancellationRecord
+SignUp "1" *-- "1" SignUpId
+SignUp "1" *-- "1" HikerRef
+SignUp "1" *-- "1" SignUpTime
+SignUp ..> HikeEventId : reference by id
+HikeEvent ..> Occupancy : derived
+HikeEvent ..> WaitlistPosition : derived
+HikeEvent ..> HikeStatus : derived
+SignUp "1" --> "1" SignUpStatus
+OrganizerRef "1" *-- "1" EmailAddress
+HikerRef "1" *-- "1" EmailAddress
+StatusChangeRecord "1" *-- "1" ActorRef
+StatusChangeRecord "1" --> "0..1" HikeStatus : from
+StatusChangeRecord "1" --> "1" HikeStatus : to
+CancellationRecord "1" *-- "1" ActorRef
+ActorRef "1" --> "1" ActorKind
+Occupancy "1" *-- "1" HikeEventCapacity
+TrailSnapshot "1" *-- "1" TrailheadLocation
+TrailSnapshot "1" --> "1" Difficulty
 HikeEventsFacade "1" --> "1" HikeEventsFactory
-HikeEventsFacade "1" ..> "*" HikeEvent : returns HikeEvent objects built by factory
-HikeEventRepository --> "1" HikeEvent : returns created objects to Facade
-HikeEvent "1" *-- "many" SignUp
-
+HikeEventsFacade "1" --> "1" HikeEventRepository
+HikeEventsFacade "1" --> "1" DomainEventEmitter
+HikeEventsFactory ..> HikeEvent : creates
+HikeEventRepository ..> HikeEvent : stores and retrieves
+note bottom of OrganizerRef
+  Cross-aggregate reference: email and display name,
+  no direct Hiker entity association (existing code).
+end note
+note bottom of DomainStateChange
+  Actual operation values: HikeCreated, HikeStatusChanged,
+  SignUpCreated, SignUpStatusChanged.
+end note
 @enduml

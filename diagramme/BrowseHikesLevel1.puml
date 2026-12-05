@@ -1,28 +1,41 @@
 @startuml
-actor Hiker
-participant "CAR-HMS" as System
-participant "HikeEventsFacade" as Facade
+title Parcourir les randonnées — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Visiteur / randonneur" as User
+participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
+participant "HikeEventsFacade" as Hikes
 
-Hiker -> System: sendQuery(query)
-
-alt hiker gives skill level
-    System -> Facade: listHikeMatchingSkillLevel(hiker, skillLevel)
-    Facade --> System: matchingHikes
-else hiker has not specified skill level
-    System -> Facade: listOpenHikes()
-    Facade --> System: openHikes
-else hiker searches for specific hike
-    System -> Facade: searchHikes(trailName, date, difficulty)
-    Facade --> System: matchingHikes
-else hiker has hikeId
-    System -> Facade: viewHikeDetails(hikeId)
-    alt hike found
-        Facade --> System: hikeDetails
-    else hike not found
-        Facade --> System: throws NoSuchElementException("Unknown hike event")
-        System --> Hiker: error
-    end
+alt Liste
+ User -> App: listOpenHikes()
+ App -> Hikes: listOpenHikes()
+ Hikes --> App: randonnées ouvertes triées
+else Recherche
+ User -> App: searchHikes(query)
+ App -> Hikes: searchHikes(trailName, date, difficulty)
+ Hikes --> App: résultats filtrés
+else Détails
+ User -> App: viewHikeDetails(query)
+ App -> Hikes: viewHikeDetails(hikeId)
+ alt Randonnée trouvée
+  Hikes --> App: HikeEvent
+ else Inconnue
+  Hikes --> App: NoSuchElementException
+ end
+else Niveau d'habileté (randonneur connecté)
+ User -> App: listHikesMatchingSkillLevel(query)
+ App -> Hikers: findByEmail(email)
+ alt Randonneur trouvé
+  Hikers --> App: Hiker
+  App -> Hikes: listHikesMatchingSkillLevel(email, skillLevel)
+  Hikes --> App: randonnées compatibles
+ else Inconnu
+  Hikers --> App: null
+  App -> App: lever NoSuchElementException
+ end
 end
-
-System --> Hiker: results
+App --> User: résultat ou erreur
+note over App,Hikes: Consultation sans modification d'état
 @enduml

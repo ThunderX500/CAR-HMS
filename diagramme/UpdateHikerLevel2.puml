@@ -1,30 +1,79 @@
 @startuml
+title Mettre à jour un randonneur — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Randonneur / administrateur" as User
+participant "ContractUseCases" as App
+participant "AdministratorService" as Admin
+participant "HikerFacade" as Hikers
+database "HikerRepository\n(interface)" as Repo
+participant "Hiker" as Hiker
+participant "DomainEventEmitter" as Events
 
-participant "HikerFacade" as Facade
-participant "HikerFactory" as Factory
-participant "HikerRepository" as Repository
-
-Facade -> Facade : updateHikerInfo(hikerId, name, phone, homeAddress, emergencyContact, skillLevel)
-
-Facade -> Repository: requireHiker(hikerId)
-
-alt hiker found
-    Repository --> Facade: return Hiker hiker
-    Facade -> Facade: hiker.updateInfo() and return void
-    note right
-      updateMembershipStatus() follows the same shape:
-      requireHiker then hiker.changeMembershipStatus(),
-      with no further domain guard.
-    end note
-    Facade -> Facade: (registerLeaderCertification only) hiker.registerCertification()
-    alt certification is valid on the given date
-        Facade -> Facade: returns LeaderCertification
-        Facade -> Repository: save(hiker)
-    else certification is not valid on the given date
-        Facade -> Facade: throws IllegalArgumentException("Certification is not valid on this date")
-    end
-else hiker not found
-    Repository --> Facade: throws NoSuchElementException("Unknown hiker")
+User -> App: commande de consultation / modification
+App -> App: vérifier autorisation (propriétaire ou admin selon opération)
+opt Vérification admin nécessaire
+ App -> Admin: isAdmin(actor)
+ Admin --> App: Boolean
 end
-
+alt Autorisé
+ App -> Hikers: findByEmail(target)
+ Hikers -> Repo: findByEmail(email)
+ Repo --> Hikers: Hiker ou null
+ Hikers --> App: Hiker ou null
+ alt Randonneur trouvé et paramètres valides
+  alt viewHikerDetails
+   App -> Hikers: viewHikerDetails(id, requestedBy)
+   Hikers -> Repo: findById(id)
+   Repo --> Hikers: Hiker
+   Hikers --> App: Hiker (lecture)
+  else updateHikerInfo
+   App -> App: construire objets-valeurs des champs fournis
+   App -> Hikers: updateHikerInfo(id, changements)
+   Hikers -> Repo: findById(id)
+   Repo --> Hikers: Hiker
+   Hikers -> Hiker: updateInfo(changements)
+   Hikers -> Repo: save(hiker)
+   opt Données réellement modifiées
+    Hikers -> Events: emit(HikerInfoUpdated, id)
+   end
+   Hikers --> App: Hiker
+  else updateMembershipStatus (admin)
+   App -> App: MembershipStatus.fromLabel(label)
+   App -> Hikers: updateMembershipStatus(id, status, actor)
+   Hikers -> Repo: findById(id)
+   Repo --> Hikers: Hiker
+   Hikers -> Hiker: changeMembershipStatus(status, actor, now)
+   Hiker --> Hikers: MembershipChange
+   Hikers -> Repo: save(hiker)
+   opt Ancien statut différent
+    Hikers -> Events: emit(MembershipStatusChanged, id, from, to)
+   end
+   Hikers --> App: Hiker
+  else registerLeaderCertification (admin)
+   App -> App: construire LeaderCertification
+   App -> Hikers: registerLeaderCertification(id, certification, actor)
+   Hikers -> Repo: findById(id)
+   Repo --> Hikers: Hiker
+   Hikers -> Hiker: registerCertification(certification, actor, now)
+   alt Certification valide à la date courante
+    Hiker --> Hikers: LeaderCertification
+    Hikers -> Repo: save(hiker)
+    opt Certification différente
+     Hikers -> Events: emit(LeaderCertificationRegistered, id)
+    end
+    Hikers --> App: Hiker
+   else Certification invalide
+    Hiker --> Hikers: IllegalArgumentException
+    Hikers --> App: exception
+   end
+  end
+  App --> User: résultat ou erreur
+ else Inconnu ou données invalides
+  App --> User: erreur
+ end
+else Non autorisé
+ App --> User: erreur
+end
 @enduml

@@ -1,0 +1,46 @@
+@startuml
+title Envoyer un rappel de randonnée — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Processus automatique" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
+database "HikeEventRepository\n(interface)" as Repo
+participant "HikeEvent" as Event
+participant "WeatherService" as Weather
+participant "NotificationService" as Notify
+
+User -> App: sendHikeReminder(query)
+App -> Hikes: viewHikeDetails(hikeId)
+Hikes -> Repo: findById(hikeId)
+alt Randonnée trouvée
+ Repo --> Hikes: HikeEvent
+ Hikes --> App: HikeEvent
+ alt Non annulée et date = aujourd'hui + 1 jour
+  App -> Weather: forecastAt(trail.trailhead, schedule.date)
+  alt Prévisions disponibles
+   Weather --> App: Forecast
+   App -> App: avertissement si RAIN ou SNOW
+  else Prévisions indisponibles
+   Weather --> App: exception
+   App -> App: runCatching; aucun avertissement
+  end
+  App -> App: composer date, départ, sentier, point de départ
+  App -> Event: activeSignUps
+  Event --> App: List<SignUp>
+  App -> App: filtrer CONFIRMED
+  loop Chaque destinataire confirmé
+   App -> Notify: send(email, rappel, message)
+  end
+  App --> User: List<String> destinataires
+ else Annulée ou date incorrecte
+  App --> User: erreur; aucun rappel
+ end
+else Inconnue
+ Repo --> Hikes: null
+ Hikes --> App: NoSuchElementException
+ App --> User: erreur
+end
+note over App,Notify: Pas de mutation du domaine dans cette opération.
+@enduml

@@ -33,3 +33,7 @@ L'IA a corrigé la transmission de la date de randonnée au service météorolog
 - [Artefact du rapport de tests](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528/artifacts/15915922442).
 - Révision vérifiée : `f0288542194197fdbad0e18ff27be724d9589a81`. La révision suivante ne modifie que la documentation et rétablit le déclenchement manuel du workflow.
 - Aucun bonus TDD n'est revendiqué. L'alignement des événements et des façades avec la conception UML finale reste à valider par l'équipe.
+
+## Mise à jour UML
+
+Voir [l'index des diagrammes et la déclaration complémentaire](uml-index.md). Les diagrammes ont été corrigés avec l'assistance de ChatGPT selon l'autorisation rapportée par l'étudiant; les sources Kotlin n'ont pas été modifiées pendant cette étape.

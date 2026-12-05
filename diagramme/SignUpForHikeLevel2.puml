@@ -1,25 +1,64 @@
 @startuml
-participant "HikeEventsFacade" as Facade
-participant "HikeEvetsFactory" as Factory
-participant "HikeEventsRepository" as Repository
+title S'inscrire à une randonnée — niveau 2
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Randonneur" as User
+participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
+participant "HikeEventsFacade" as Hikes
+database "HikeEventRepository\n(interface)" as Repo
+participant "HikeEventsFactory\n(interface)" as Factory
+participant "HikeEvent" as Event
+participant "DomainEventEmitter" as Events
+participant "NotificationService" as Notify
 
-Facade -> Facade : signUpForHike(hiker,HikerRef,hikeId,requestedAt)
-
-Facade -> Repository: requireHike(hikeId)
-
-alt hike found
-    Repository --> Facade: return HikeEvent hike_event
-    Facade -> Facade: hike_event.register()
-    alt hike accepts sign-ups, deadline not passed and hiker has no active sign-up
-        Facade -> Facade: returns SignUp sign_up
-        Facade -> Repository: save(hike_event)
-    else hike does not accept sign-ups or deadline has passed
-        Facade -> Facade: throws IllegalStateException
-    else hiker already has an active sign-up for this hike
-        Facade -> Facade: throws IllegalArgumentException("Hiker already has an active sign-up")
-    end
-else hike not found
-    Repository --> Facade: throws NoSuchElementException("Unknown hike event")
+User -> App: signUpForHike(query)
+App -> Hikers: findByEmail(email)
+Hikers --> App: Hiker ou null
+App -> Hikes: viewHikeDetails(hikeId) (si membre trouvé)
+Hikes -> Repo: findById(hikeId)
+Repo --> Hikes: HikeEvent ou null
+Hikes --> App: HikeEvent ou erreur
+alt Membre actif et difficulté admissible
+ App -> Hikes: signUpForHike(hikerRef, hikeId, requestedAt)
+ Hikes -> Repo: findById(hikeId)
+ Repo --> Hikes: HikeEvent
+ Hikes -> Factory: nextSignUpId()
+ Factory --> Hikes: SignUpId
+ Hikes -> Event: register(id, hikerRef, requestedAt)
+ alt Randonnée accepte inscriptions, délai valide, aucun doublon
+  alt Place libre
+   Event -> Event: créer SignUp(CONFIRMED)
+  else Capacité atteinte
+   Event -> Event: créer SignUp(WAITLISTED)
+  end
+  Event -> Event: syncStatusWithOccupancy()
+  Event --> Hikes: SignUp
+  Hikes -> Repo: save(event)
+  Hikes -> Events: emit(SignUpCreated, signupId, status)
+  opt Dernière place confirmée
+   Hikes -> Events: emit(HikeStatusChanged, OPEN, FULL)
+  end
+  Hikes --> App: SignUpId
+  App -> Hikes: viewHikeDetails(hikeId)
+  Hikes -> Repo: findById(hikeId)
+  Repo --> Hikes: HikeEvent
+  Hikes --> App: HikeEvent
+  alt Confirmée
+   App -> Notify: send(email, confirmation)
+  else Liste d'attente
+   App -> Event: waitlistPositionOf(id)
+   Event --> App: WaitlistPosition
+   App -> Notify: send(email, liste-attente, position)
+  end
+  App --> User: SignUpId
+ else Règle d'inscription non respectée
+  Event --> Hikes: exception
+  Hikes --> App: exception
+  App --> User: erreur (aucune sauvegarde/émission)
+ end
+else Non admissible ou données inconnues
+ App --> User: erreur
 end
-
 @enduml

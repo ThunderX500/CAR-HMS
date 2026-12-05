@@ -1,21 +1,41 @@
 @startuml
+title Mettre à jour un randonneur — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Randonneur / administrateur" as User
+participant "ContractUseCases" as App
+participant "AdministratorService" as Admin
+participant "HikerFacade" as Hikers
 
-actor Hiker
-participant "CAR-HMS" as System
-participant "HikerFacade" as Facade
-
-Hiker -> System: sendQuery(query)
-System -> Facade: updateHikerInfo(hikerId, name, phone, homeAddress, emergencyContact, skillLevel)
-
-alt hiker found
-    Facade --> System: return Hiker hiker
-    System --> Hiker: results
-else hiker not found
-    Facade --> System: throws NoSuchElementException("Unknown hiker")
-    System --> Hiker: error
-else (registerLeaderCertification) certification is not valid on the given date
-    Facade --> System: throws IllegalArgumentException("Certification is not valid on this date")
-    System --> Hiker: error
+User -> App: commande (consultation ou mise à jour)
+alt viewHikerDetails / updateHikerInfo
+ App -> Admin: isAdmin(requestedBy) si autre randonneur
+ Admin --> App: Boolean
+ App -> App: vérifier propriétaire ou administrateur
+else updateMembershipStatus / registerLeaderCertification
+ App -> Admin: isAdmin(actor)
+ Admin --> App: Boolean
 end
-
+alt Accès autorisé et données valides
+ App -> Hikers: findByEmail(target)
+ Hikers --> App: Hiker ou null
+ alt Randonneur connu
+  alt Consulter
+   App -> Hikers: viewHikerDetails(id, requestedBy)
+  else Informations personnelles
+   App -> Hikers: updateHikerInfo(id, changements)
+  else Adhésion (administrateur)
+   App -> Hikers: updateMembershipStatus(id, status, actor)
+  else Certification (administrateur)
+   App -> Hikers: registerLeaderCertification(id, cert, actor)
+  end
+  Hikers --> App: Hiker ou exception
+  App --> User: résultat ou erreur
+ else Inconnu
+  App --> User: erreur
+ end
+else Accès refusé ou données invalides
+ App --> User: erreur
+end
 @enduml

@@ -1,26 +1,19 @@
 @startuml
-actor HikeOrganizer
-participant "CAR-HMS" as System
-participant "HikeEventsFacade" as Facade
+title Fermer une randonnée — niveau 1
+skinparam shadowing false
+hide footbox
+autonumber
+actor "Processus automatique" as User
+participant "ContractUseCases" as App
+participant "HikeEventsFacade" as Hikes
 
-HikeOrganizer -> System: sendQuery(query)
-
-System -> Facade: closeHike(hikeId, closedBy)
-
-alt hike exists and can be closed
-    Facade --> System: return StatusChangeRecord change_record
-    System --> HikeOrganizer: result
-else hike not found
-    Facade --> System: throws NoSuchElementException("Unknown hike event")
-    System --> HikeOrganizer: error
-else hike status does not allow closing or deadline not yet reached
-    Facade --> System: throws IllegalStateException
-    System --> HikeOrganizer: error
+User -> App: closeHike(query)
+App -> Hikes: closeHike(hikeId, ActorRef.process)
+alt Randonnée ouverte/complète et échéance atteinte
+ Hikes --> App: StatusChangeRecord (CLOSED)
+ App --> User: fermeture enregistrée
+else Inconnue, annulée, déjà fermée ou délai non atteint
+ Hikes --> App: exception
+ App --> User: erreur
 end
-
-note across
-  We assume only hike organizers can close a Hike.
-  Precondition: actor is a HikeOrganizer.
-end note
-
 @enduml
