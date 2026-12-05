@@ -1298,6 +1298,7 @@ class CarhmsStepDefinitions {
         val hiker = subjectHiker()
         assertEquals(NEW_PHONE, hiker.phone.value)
         assertEquals(NEW_ADDRESS, hiker.homeAddress.value)
+        assertChange("HikerInfoUpdated", hiker.id.value)
     }
 
     @Then("les champs non modifies conservent leur valeur actuelle")
@@ -1313,6 +1314,7 @@ class CarhmsStepDefinitions {
     fun systemStoresNewSkillLevel() {
         lastResult.getOrThrow()
         assertEquals(requestedSkillLevel, subjectHiker().skillLevel)
+        if (infoBefore?.skillLevel != requestedSkillLevel) assertChange("HikerInfoUpdated", subjectHiker().id.value)
     }
 
     @Then("le systeme refuse la mise a jour")
