@@ -1,0 +1,29 @@
+name: Livrable 2 verification
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened]
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: carhms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile and execute contracts
+        run: bash ./gradlew test --no-daemon
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contract-test-results
+          path: carhms/build/reports/tests/test/
+          if-no-files-found: ignore
