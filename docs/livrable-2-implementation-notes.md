@@ -10,4 +10,8 @@ Les diagrammes UML, les agrégats, les réalisations de cas d'utilisation de niv
 
 ## Vérification à effectuer
 
-Depuis le dossier carhms : `./gradlew test` (Windows : `gradlew.bat test`). Vérifier les contrats Cucumber et les résultats de compilation. Vérifier aussi le modèle et le code avec les diagrammes du groupe. La gestion des identifiants d'authentification n'est pas implémentée ici; les événements de domaine restent à aligner sur la conception du groupe.
+Depuis le dossier carhms : `./gradlew test` (Windows : `gradlew.bat test`). Vérifier les contrats Cucumber et les résultats de compilation. Vérifier aussi le modèle et le code avec les diagrammes du groupe. La gestion des identifiants d'authentification n'est pas implémentée ici; le vocabulaire et les signatures des événements de domaine doivent être validés avec la conception du groupe.
+
+## Mise à jour de l'intégration
+
+L'IA a également ajouté le mécanisme technique d'émission des changements d'état déjà décrits dans les postconditions du livrable 1 et un stub d'enregistrement. Les diagrammes du groupe ont été copiés sans modification. Le contrat de rappel est conservé tant que la solution de référence ne justifie pas sa suppression. Le workflow de vérification a été créé après le début de l'implémentation; il ne constitue pas une preuve du bonus TDD.

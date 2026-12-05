@@ -1,11 +1,14 @@
 package seg3x02.carhms.domain.hikers
 
+import seg3x02.carhms.domain.DomainEventEmitter
+import seg3x02.carhms.domain.DomainStateChange
 import java.time.Clock
 import java.time.LocalDateTime
 
 class HikerFacade(private val factory: HikerFactory,
                   private val repository: HikerRepository,
-                  private val clock: Clock = Clock.systemDefaultZone()) {
+                  private val clock: Clock,
+                  private val events: DomainEventEmitter) {
 
     fun registerHiker(
         invitationCode: String,
@@ -33,6 +36,7 @@ class HikerFacade(private val factory: HikerFactory,
             waiver,
         )
         repository.save(hiker)
+        emit(hiker.id, "HikerRegistered", null, hiker.membershipStatus.label)
         return hiker.id
     }
 
@@ -50,8 +54,12 @@ class HikerFacade(private val factory: HikerFactory,
         skillLevel: Difficulty? = null,
     ): Hiker {
         val hiker = requireHiker(hikerId)
+        val before = listOf(hiker.name, hiker.phone, hiker.homeAddress, hiker.emergencyContact, hiker.skillLevel)
         hiker.updateInfo(name, phone, homeAddress, emergencyContact, skillLevel)
         repository.save(hiker)
+        if (before != listOf(hiker.name, hiker.phone, hiker.homeAddress, hiker.emergencyContact, hiker.skillLevel)) {
+            emit(hiker.id, "HikerInfoUpdated")
+        }
         return hiker
     }
 
@@ -61,8 +69,9 @@ class HikerFacade(private val factory: HikerFactory,
         updatedBy: EmailAddress,
     ): Hiker {
         val hiker = requireHiker(hikerId)
-        hiker.changeMembershipStatus(membershipStatus, updatedBy, LocalDateTime.now(clock))
+        val change = hiker.changeMembershipStatus(membershipStatus, updatedBy, LocalDateTime.now(clock))
         repository.save(hiker)
+        if (change.from != change.to) emit(hiker.id, "MembershipStatusChanged", change.from.label, change.to.label)
         return hiker
     }
 
@@ -72,9 +81,16 @@ class HikerFacade(private val factory: HikerFactory,
         registeredBy: EmailAddress,
     ): Hiker {
         val hiker = requireHiker(hikerId)
+        val before = hiker.certification
         hiker.registerCertification(certification, registeredBy, LocalDateTime.now(clock))
         repository.save(hiker)
+        if (before != certification) emit(hiker.id, "LeaderCertificationRegistered")
         return hiker
+    }
+
+    private fun emit(id: HikerId, operation: String, from: String? = null, to: String? = null) {
+        events.emit(DomainStateChange(id.value, operation, LocalDateTime.now(clock),
+            previousState = from, newState = to))
     }
 
     fun findByEmail(email: EmailAddress): Hiker? = repository.findByEmail(email)

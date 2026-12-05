@@ -122,8 +122,12 @@ class ContractUseCases(
             ?: throw NoSuchElementException("Inscription inconnue: $id")
         val first = hike.waitlist.firstOrNull { it.id != id }
         val status = hikes.cancelSignUp(EventEmail(query.hikerEmail), id)
-        if (first != null && first.status == SignUpStatus.CONFIRMED) {
-            notifications.send(first.hiker.email.value, "promotion")
+        if (first != null) {
+            val updated = hikes.viewHikeDetails(hike.id)
+            val promoted = updated.signUpsOf(first.hiker.email).firstOrNull { it.id == first.id }
+            if (promoted?.status == SignUpStatus.CONFIRMED) {
+                notifications.send(first.hiker.email.value, "promotion")
+            }
         }
         return status
     }

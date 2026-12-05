@@ -1,13 +1,16 @@
 package seg3x02.carhms.domain.hikeevents
 
 import seg3x02.carhms.domain.trails.TrailSnapshot
+import seg3x02.carhms.domain.DomainEventEmitter
+import seg3x02.carhms.domain.DomainStateChange
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 
 class HikeEventsFacade(private val factory: HikeEventsFactory,
                        private val repository: HikeEventRepository,
-                       private val clock: Clock = Clock.systemDefaultZone()) {
+                       private val clock: Clock,
+                       private val events: DomainEventEmitter) {
 
     fun createHike(
         organizer: OrganizerRef,
@@ -28,6 +31,7 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
             capacity,
         )
         repository.save(hikeEvent)
+        emitStatus(hikeEvent, 0)
         return hikeEvent.id
     }
 
@@ -36,8 +40,10 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
         closedBy: ActorRef,
     ): StatusChangeRecord {
         val hikeEvent = requireHike(hikeId)
+        val historySize = hikeEvent.statusHistory.size
         val record = hikeEvent.close(closedBy, LocalDateTime.now(clock))
         repository.save(hikeEvent)
+        emitStatus(hikeEvent, historySize)
         return record
     }
 
@@ -47,8 +53,12 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
         reason: String,
     ): CancellationRecord {
         val hikeEvent = requireHike(hikeId)
+        val historySize = hikeEvent.statusHistory.size
+        val before = hikeEvent.activeSignUps.map { it to it.status }
         val record = hikeEvent.cancel(cancelledBy, reason, LocalDateTime.now(clock))
         repository.save(hikeEvent)
+        emitStatus(hikeEvent, historySize)
+        before.forEach { (signUp, status) -> emitSignUp(hikeEvent, signUp, status) }
         return record
     }
 
@@ -80,8 +90,11 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
         requestedAt: SignUpTime,
     ): SignUpId {
         val hikeEvent = requireHike(hikeId)
+        val historySize = hikeEvent.statusHistory.size
         val signUp = hikeEvent.register(factory.nextSignUpId(), hiker, requestedAt)
         repository.save(hikeEvent)
+        emitSignUp(hikeEvent, signUp, null)
+        emitStatus(hikeEvent, historySize)
         return signUp.id
     }
 
@@ -97,9 +110,29 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
     ): SignUpStatus {
         val hikeEvent = repository.findBySignUpId(signUpId)
             ?: throw NoSuchElementException("Unknown sign-up: $signUpId")
+        val historySize = hikeEvent.statusHistory.size
+        val before = hikeEvent.activeSignUps.map { it to it.status }
         val status = hikeEvent.cancelSignUp(hiker, signUpId, LocalDateTime.now(clock))
         repository.save(hikeEvent)
+        before.forEach { (signUp, previous) -> emitSignUp(hikeEvent, signUp, previous) }
+        emitStatus(hikeEvent, historySize)
         return status
+    }
+
+    private fun emitStatus(hike: HikeEvent, historySize: Int) {
+        hike.statusHistory.drop(historySize).forEach { record ->
+            events.emit(DomainStateChange(hike.id.value,
+                if (record.isCreation) "HikeCreated" else "HikeStatusChanged",
+                record.occurredAt, previousState = record.from?.label, newState = record.to.label))
+        }
+    }
+
+    private fun emitSignUp(hike: HikeEvent, signUp: SignUp, previous: SignUpStatus?) {
+        if (previous != signUp.status) {
+            events.emit(DomainStateChange(hike.id.value,
+                if (previous == null) "SignUpCreated" else "SignUpStatusChanged",
+                LocalDateTime.now(clock), signUp.id.value, previous?.label, signUp.status.label))
+        }
     }
 
     fun findBySignUpId(signUpId: SignUpId): HikeEvent? = repository.findBySignUpId(signUpId)

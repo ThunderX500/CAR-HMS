@@ -1,6 +1,8 @@
 package seg3x02.carhms
 
 import seg3x02.carhms.application.dtos.queries.*
+import seg3x02.carhms.domain.DomainEventEmitter
+import seg3x02.carhms.domain.DomainStateChange
 import seg3x02.carhms.application.services.*
 import seg3x02.carhms.application.usecases.implementation.ContractUseCases
 import ch.qos.logback.classic.Level
@@ -229,9 +231,17 @@ data class HikerInfo(
     val skillLevel: HikerDifficulty,
 )
 
+class RecordingDomainEventEmitter : DomainEventEmitter {
+    val events = mutableListOf<DomainStateChange>()
+    override fun emit(event: DomainStateChange) {
+        events.add(event)
+    }
+}
+
 class CarhmsStepDefinitions {
 
     private lateinit var clock: MutableClock
+    private lateinit var eventEmitter: RecordingDomainEventEmitter
     private lateinit var hikerRepository: InMemoryHikerRepository
     private lateinit var hikeEventRepository: InMemoryHikeEventRepository
     private lateinit var trailApi: StubCcnTrailApi
@@ -302,8 +312,9 @@ class CarhmsStepDefinitions {
         hikerRepository = InMemoryHikerRepository()
         hikeEventRepository = InMemoryHikeEventRepository()
         trailApi = StubCcnTrailApi()
-        hikerFacade = HikerFacade(StubHikerFactory(), hikerRepository, clock)
-        hikeEventsFacade = HikeEventsFacade(StubHikeEventsFactory(clock), hikeEventRepository, clock)
+        eventEmitter = RecordingDomainEventEmitter()
+        hikerFacade = HikerFacade(StubHikerFactory(), hikerRepository, clock, eventEmitter)
+        hikeEventsFacade = HikeEventsFacade(StubHikeEventsFactory(clock), hikeEventRepository, clock, eventEmitter)
         trailService = TrailApplicationService(trailApi)
         invitations = InvitationLedger()
         notifier = RecordingNotifier()
@@ -587,6 +598,7 @@ class CarhmsStepDefinitions {
     fun systemRegistersHikerWithActiveMembership() {
         val id = lastResult.getOrThrow() as HikerId
         assertEquals(MembershipStatus.ACTIVE, hikerRepository.findById(id)!!.membershipStatus)
+        assertTrue(eventEmitter.events.any { it.aggregateId == id.value && it.operation == "HikerRegistered" })
     }
 
     @Then("le code d'invitation devient utilise")
