@@ -1,0 +1,52 @@
+name: Validate rubric hardening
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: write
+jobs:
+  verify:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'livrable2-rubric-hardening'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install diagram renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y plantuml graphviz
+          if curl --fail --location --max-time 20 --output /tmp/plantuml.jar https://github.com/plantuml/plantuml/releases/download/v1.2025.4/plantuml-1.2025.4.jar; then
+            echo 'PLANTUML_JAR=/tmp/plantuml.jar' >> "$GITHUB_ENV"
+          else
+            echo 'PLANTUML_JAR=/usr/share/plantuml/plantuml.jar' >> "$GITHUB_ENV"
+          fi
+          echo 'GRAPHVIZ_DOT=/usr/bin/dot' >> "$GITHUB_ENV"
+      - name: Apply reviewed changes and verify all tests and diagrams
+        run: |
+          python3 scripts/walky_rubric_fix.py --check-only
+          python3 scripts/walky_rubric_fix.py --plantuml-jar "$PLANTUML_JAR"
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rubric-hardening-tests
+          path: carhms/build/test-results/test/
+          if-no-files-found: ignore
+      - name: Upload SVG files
+        uses: actions/upload-artifact@v4
+        with:
+          name: rubric-hardening-svg
+          path: docs/diagrams/
+      - name: Commit validated changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add carhms/src diagramme docs/diagrams docs/livrable-2.md
+          git commit -m "Apply verified rubric hardening to domain, contracts, diagrams and report"
+          git push origin HEAD:refs/heads/livrable2-rubric-hardening
