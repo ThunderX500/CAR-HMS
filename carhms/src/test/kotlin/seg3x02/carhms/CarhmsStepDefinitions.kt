@@ -217,7 +217,14 @@ class StubWeatherService : WeatherService {
         available = false
     }
 
-    override fun forecastAt(location: TrailheadLocation): Forecast {
+    var lastRequestedDate: LocalDate? = null
+        private set
+    var lastRequestedLocation: TrailheadLocation? = null
+        private set
+
+    override fun forecastAt(location: TrailheadLocation, date: LocalDate): Forecast {
+        lastRequestedDate = date
+        lastRequestedLocation = location
         check(available) { "Previsions indisponibles pour ${location.description}" }
         return forecast
     }
@@ -256,6 +263,22 @@ class CarhmsStepDefinitions {
 
     private var fillerCount = 0
     private var lastResult: Result<Any?> = Result.success(null)
+    private var commandEvents: List<DomainStateChange> = emptyList()
+
+    private fun <T> capture(block: () -> T): Result<T> {
+        val before = eventEmitter.events.size
+        val result = runCatching(block)
+        commandEvents = eventEmitter.events.drop(before)
+        if (result.isFailure) assertTrue(commandEvents.isEmpty(), "A failed command emitted domain events")
+        return result
+    }
+
+    private fun assertChange(operation: String, aggregateId: String, subjectId: String = aggregateId,
+                             newState: String? = null) {
+        assertEquals(1, commandEvents.count { it.operation == operation && it.aggregateId == aggregateId &&
+            it.subjectId == subjectId && (newState == null || it.newState == newState) },
+            "Expected one event: $operation / $subjectId / $newState")
+    }
 
     private var organizerEmail = ""
     private var hikeTrailName = DEFAULT_TRAIL
@@ -323,6 +346,7 @@ class CarhmsStepDefinitions {
             trailService, invitations, AdministratorService { isAdmin(it) }, notifier, weather, clock)
         fillerCount = 0
         lastResult = Result.success(null)
+        commandEvents = emptyList()
         organizerEmail = ""
         hikeTrailName = DEFAULT_TRAIL
         hikeDate = clock.today().plusMonths(1)
@@ -491,6 +515,7 @@ class CarhmsStepDefinitions {
     @Then("la randonnee est enregistree avec le statut ouverte")
     fun hikeIsStoredAsOpen() {
         assertEquals(HikeStatus.OPEN, createdHike().status)
+        assertChange("HikeCreated", createdHike().id.value, newState = HikeStatus.OPEN.label)
     }
 
     @Then("la difficulte de la randonnee est celle de son sentier publiee par la CCN")
@@ -598,7 +623,7 @@ class CarhmsStepDefinitions {
     fun systemRegistersHikerWithActiveMembership() {
         val id = lastResult.getOrThrow() as HikerId
         assertEquals(MembershipStatus.ACTIVE, hikerRepository.findById(id)!!.membershipStatus)
-        assertTrue(eventEmitter.events.any { it.aggregateId == id.value && it.operation == "HikerRegistered" })
+        assertChange("HikerRegistered", id.value, newState = MembershipStatus.ACTIVE.label)
     }
 
     @Then("le code d'invitation devient utilise")
@@ -733,6 +758,7 @@ class CarhmsStepDefinitions {
     fun systemRecordsConfirmedSignUp() {
         lastResult.getOrThrow()
         assertEquals(SignUpStatus.CONFIRMED, signUpOf(currentSignUpId!!).status)
+        assertChange("SignUpCreated", currentHike().id.value, currentSignUpId!!.value, SignUpStatus.CONFIRMED.label)
     }
 
     @Then("l'heure de l'inscription est consignee")
@@ -753,12 +779,14 @@ class CarhmsStepDefinitions {
     @Then("la randonnee devient complete")
     fun hikeBecomesFull() {
         assertEquals(HikeStatus.FULL, currentHike().status)
+        assertChange("HikeStatusChanged", currentHike().id.value, newState = HikeStatus.FULL.label)
     }
 
     @Then("le systeme enregistre une inscription au statut en liste d'attente")
     fun systemRecordsWaitlistedSignUp() {
         lastResult.getOrThrow()
         assertEquals(SignUpStatus.WAITLISTED, signUpOf(currentSignUpId!!).status)
+        assertChange("SignUpCreated", currentHike().id.value, currentSignUpId!!.value, SignUpStatus.WAITLISTED.label)
     }
 
     @Then("la position du randonneur suit l'ordre des inscriptions")
@@ -771,6 +799,8 @@ class CarhmsStepDefinitions {
     @Then("un courriel indiquant sa position dans la liste d'attente est envoye au randonneur")
     fun waitlistEmailIsSent() {
         assertTrue(notifier.sentTo(actorEmail, WAITLIST_EMAIL))
+        val position = requireNotNull(currentHike().waitlistPositionOf(currentSignUpId!!)).value
+        assertTrue(notifier.bodiesOf(WAITLIST_EMAIL).any { it == "Position: $position" })
     }
 
     @Then("le systeme refuse l'inscription")
@@ -841,6 +871,7 @@ class CarhmsStepDefinitions {
     fun signUpBecomesCancelled() {
         lastResult.getOrThrow()
         assertEquals(SignUpStatus.CANCELLED, signUpOf(currentSignUpId!!).status)
+        assertChange("SignUpStatusChanged", currentHike().id.value, currentSignUpId!!.value, SignUpStatus.CANCELLED.label)
     }
 
     @Then("le premier randonneur de la liste d'attente passe au statut confirmee")
@@ -848,6 +879,7 @@ class CarhmsStepDefinitions {
         val promoted = promotedSignUpId
         assertNotNull(promoted)
         assertEquals(SignUpStatus.CONFIRMED, signUpOf(promoted).status)
+        assertChange("SignUpStatusChanged", currentHike().id.value, promoted.value, SignUpStatus.CONFIRMED.label)
     }
 
     @Then("un courriel est envoye au randonneur promu")
@@ -860,6 +892,7 @@ class CarhmsStepDefinitions {
     @Then("la randonnee redevient ouverte")
     fun hikeBecomesOpenAgain() {
         assertEquals(HikeStatus.OPEN, currentHike().status)
+        assertChange("HikeStatusChanged", currentHike().id.value, newState = HikeStatus.OPEN.label)
     }
 
     @Then("l'ordre des autres randonneurs en liste d'attente est preserve")
@@ -1072,7 +1105,7 @@ class CarhmsStepDefinitions {
 
     @When("un utilisateur demande les details de cette randonnee")
     fun userRequestsHikeDetails() {
-        lastResult = runCatching { commands.viewHikeDetails(HikeDetailsQuery(requestedHikeId!!.value)) }
+        lastResult = capture { commands.viewHikeDetails(HikeDetailsQuery(requestedHikeId!!.value)) }
         viewedHike = lastResult.getOrNull() as? HikeEvent
     }
 
@@ -1265,6 +1298,7 @@ class CarhmsStepDefinitions {
         val hiker = subjectHiker()
         assertEquals(NEW_PHONE, hiker.phone.value)
         assertEquals(NEW_ADDRESS, hiker.homeAddress.value)
+        assertChange("HikerInfoUpdated", hiker.id.value)
     }
 
     @Then("les champs non modifies conservent leur valeur actuelle")
@@ -1280,6 +1314,7 @@ class CarhmsStepDefinitions {
     fun systemStoresNewSkillLevel() {
         lastResult.getOrThrow()
         assertEquals(requestedSkillLevel, subjectHiker().skillLevel)
+        if (infoBefore?.skillLevel != requestedSkillLevel) assertChange("HikerInfoUpdated", subjectHiker().id.value)
     }
 
     @Then("le systeme refuse la mise a jour")
@@ -1313,6 +1348,8 @@ class CarhmsStepDefinitions {
         val hiker = subjectHiker()
         assertEquals(requestedMembershipStatus, hiker.membershipStatus)
         assertEquals(requestedMembershipStatus, hiker.membershipHistory.last().to)
+        val change = hiker.membershipHistory.last()
+        if (change.from != change.to) assertChange("MembershipStatusChanged", hiker.id.value, newState = change.to.label)
     }
 
     @When("l'administrateur enregistre un numero de certificat, une date de delivrance, une date d'expiration future et un niveau d'organisateur")
@@ -1362,6 +1399,7 @@ class CarhmsStepDefinitions {
         assertEquals(requestedCertification!!.number, held.number)
         assertEquals(requestedCertification!!.organizerLevel, held.organizerLevel)
         assertEquals(requestedCertification!!.validity, held.validity)
+        assertChange("LeaderCertificationRegistered", subjectHiker().id.value)
     }
 
     @Then("le randonneur devient organisateur de randonnee")
@@ -1424,6 +1462,7 @@ class CarhmsStepDefinitions {
     fun hikeStatusBecomesClosed() {
         lastResult.getOrThrow()
         assertEquals(HikeStatus.CLOSED, currentHike().status)
+        assertChange("HikeStatusChanged", currentHike().id.value, newState = HikeStatus.CLOSED.label)
     }
 
     @Then("l'utilisateur ou le processus ayant effectue l'etape est consigne")
@@ -1517,7 +1556,7 @@ class CarhmsStepDefinitions {
 
     @When("le systeme envoie le rappel de randonnee")
     fun systemSendsTheHikeReminder() {
-        lastResult = runCatching {
+        lastResult = capture {
             commands.sendHikeReminder(SendHikeReminderQuery(currentHike().id.value))
                 .also { reminderRecipients = it }
         }
@@ -1531,6 +1570,8 @@ class CarhmsStepDefinitions {
             .map { it.hiker.email.value }
         assertTrue(confirmed.isNotEmpty())
         assertEquals(confirmed.toSet(), notifier.recipientsOf(REMINDER_EMAIL).toSet())
+        assertEquals(currentHike().schedule.date, weather.lastRequestedDate)
+        assertEquals(currentHike().trail.trailhead, weather.lastRequestedLocation)
     }
 
     @Then("le courriel indique la date, l'heure de depart, le sentier et le point de depart")
@@ -1676,6 +1717,7 @@ class CarhmsStepDefinitions {
     fun hikeStatusBecomesCancelled() {
         lastResult.getOrThrow()
         assertEquals(HikeStatus.CANCELLED, currentHike().status)
+        assertChange("HikeStatusChanged", currentHike().id.value, newState = HikeStatus.CANCELLED.label)
     }
 
     @Then("toutes les inscriptions confirmees et en liste d'attente passent au statut annulee")
@@ -1684,6 +1726,7 @@ class CarhmsStepDefinitions {
         assertTrue(previouslyActive.isNotEmpty())
         val current = statusesOf(currentHikeId!!)
         previouslyActive.forEach { assertEquals(SignUpStatus.CANCELLED, current[it]) }
+        previouslyActive.forEach { assertChange("SignUpStatusChanged", currentHike().id.value, it, SignUpStatus.CANCELLED.label) }
     }
 
     @Then("toutes les inscriptions passent au statut annulee")
@@ -1710,7 +1753,7 @@ class CarhmsStepDefinitions {
 
     private fun submitCreateHike() {
         hikeCountBefore = hikeEventRepository.count
-        lastResult = runCatching {
+        lastResult = capture {
             commands.createHike(CreateHikeQuery(organizerEmail, "Randonnee $hikeTrailName",
                 "Randonnee guidee sur le sentier $hikeTrailName", hikeTrailName, hikeDate,
                 LocalTime.of(9, 0), Duration.ofHours(4), signUpDeadline, 10))
@@ -1720,7 +1763,7 @@ class CarhmsStepDefinitions {
 
     private fun submitRegisterHiker() {
         hikerCountBefore = hikerRepository.count
-        lastResult = runCatching {
+        lastResult = capture {
             commands.registerHiker(RegisterHikerQuery(invitationCode, memberEmail, "fixture-password",
                 "Ava", "Tremblay", DEFAULT_PHONE, "12 rue Principale, Gatineau", memberDateOfBirth,
                 "Contact d'urgence", DEFAULT_PHONE, HikerDifficulty.MODERATE.label, true, guardianName))
@@ -1731,7 +1774,7 @@ class CarhmsStepDefinitions {
     private fun submitSignUp() {
         val hike = currentHike()
         waitlistBefore = hike.waitlist.map { it.id.value }
-        lastResult = runCatching {
+        lastResult = capture {
             commands.signUpForHike(SignUpForHikeQuery(actorEmail, hike.id.value)).also { id ->
                 signUpOwners[id.value] = hike.id to actorEmail
                 currentSignUpId = id
@@ -1746,7 +1789,7 @@ class CarhmsStepDefinitions {
         waitlistOthersBefore = hike.waitlist.filter { it.id != signUpId }.map { it.id.value }
         val firstWaitlisted = hike.waitlist.firstOrNull { it.id != signUpId }?.id
         promotedSignUpId = null
-        lastResult = runCatching {
+        lastResult = capture {
             commands.cancelSignUp(CancelSignUpQuery(actorEmail, signUpId.value)).also {
                 promotedSignUpId = firstWaitlisted?.takeIf { signUpOf(it).status == SignUpStatus.CONFIRMED }
             }
@@ -1755,7 +1798,7 @@ class CarhmsStepDefinitions {
 
     private fun submitViewHikerDetails() {
         viewedHiker = null
-        lastResult = runCatching {
+        lastResult = capture {
             commands.viewHikerDetails(HikerDetailsQuery(targetHikerEmail, actorEmail)).also { viewedHiker = it }
         }
     }
@@ -1767,7 +1810,7 @@ class CarhmsStepDefinitions {
     ) {
         val target = hikerRepository.findByEmail(HikerEmail(targetHikerEmail))!!
         infoBefore = infoOf(target)
-        lastResult = runCatching {
+        lastResult = capture {
             commands.updateHikerInfo(UpdateHikerInfoQuery(targetHikerEmail, phoneNumber = phone,
                 homeAddress = homeAddress, skillLevel = skill?.label, requestedBy = actorEmail))
         }
@@ -1776,7 +1819,7 @@ class CarhmsStepDefinitions {
     private fun submitUpdateMembershipStatus(label: String) {
         requestedMembershipStatus = MembershipStatus.fromLabel(label)
         val target = ensureSubjectHiker()
-        lastResult = runCatching {
+        lastResult = capture {
             commands.updateMembershipStatus(UpdateMembershipStatusQuery(target.email.value, label, actorEmail))
         }
     }
@@ -1789,7 +1832,7 @@ class CarhmsStepDefinitions {
     ) {
         requestedCertification = null
         val target = ensureSubjectHiker()
-        lastResult = runCatching {
+        lastResult = capture {
             commands.registerLeaderCertification(RegisterLeaderCertificationQuery(
                 target.email.value, number, issuedOn, expiresOn, level, actorEmail))
                 .also {
@@ -1803,7 +1846,7 @@ class CarhmsStepDefinitions {
     private fun submitCloseHike() {
         signUpStatusesBefore = statusesOf(currentHikeId!!)
         closeRecord = null
-        lastResult = runCatching {
+        lastResult = capture {
             commands.closeHike(CloseHikeQuery(currentHikeId!!.value)).also { closeRecord = it }
         }
     }
@@ -1814,7 +1857,7 @@ class CarhmsStepDefinitions {
         cancellationReason = reason
         cancellationRecord = null
         val recipients = hike.activeSignUps.map { it.hiker.email.value }
-        lastResult = runCatching {
+        lastResult = capture {
             commands.cancelHike(CancelHikeQuery(hike.id.value, actorEmail, reason)).also {
                 cancellationRecord = it
                 cancellationRecipients = recipients
@@ -1969,7 +2012,7 @@ class CarhmsStepDefinitions {
     }
 
     private fun captureSnapshotForHike() {
-        lastResult = runCatching { trailService.snapshotForHikeOn(hikeTrailName, hikeDate) }
+        lastResult = capture { trailService.snapshotForHikeOn(hikeTrailName, hikeDate) }
     }
 
     private fun runSearch() {

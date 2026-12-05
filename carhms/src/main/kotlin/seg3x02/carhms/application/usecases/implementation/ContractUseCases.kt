@@ -62,6 +62,7 @@ class ContractUseCases(
     }
 
     override fun createHike(query: CreateHikeQuery): HikeEventId {
+        require(query.description.isNotBlank()) { "Description obligatoire" }
         val organizer = hiker(query.organizerEmail)
         val snapshot = trails.snapshotForHikeOn(query.trailName, query.date)
             ?: throw NoSuchElementException("Sentier indisponible: ${query.trailName}")
@@ -150,7 +151,7 @@ class ContractUseCases(
         val hike = hikes.viewHikeDetails(HikeEventId(query.hikeId))
         check(hike.status != HikeStatus.CANCELLED) { "Randonnee annulee" }
         check(hike.schedule.date == LocalDate.now(clock).plusDays(1)) { "Rappel reserve a la veille" }
-        val warning = runCatching { weather.forecastAt(hike.trail.trailhead) }
+        val warning = runCatching { weather.forecastAt(hike.trail.trailhead, hike.schedule.date) }
             .getOrNull()?.takeIf { it.adverse }
         val body = buildString {
             append("Rappel: ${hike.title}")

@@ -18,6 +18,20 @@ jobs:
           java-version: '21'
       - name: Compile and execute contracts
         run: bash ./gradlew test --no-daemon
+      - name: Verify Cucumber test count
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          results = [ET.parse(p).getroot() for p in Path("build/test-results/test").glob("TEST-*.xml")]
+          cases = [case for root in results for case in root.findall("testcase")]
+          total = len(cases)
+          failures = sum(int(root.get("failures", 0)) + int(root.get("errors", 0)) for root in results)
+          skipped = sum(int(root.get("skipped", 0)) for root in results)
+          print(f"TEST RESULTS: {total} executed, {failures} failed, {skipped} skipped")
+          assert total >= 70, "Expected the Cucumber contract scenarios and application test"
+          assert failures == 0 and skipped == 0
+          PY
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

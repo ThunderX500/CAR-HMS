@@ -1,6 +1,7 @@
 package seg3x02.carhms.application.services
 
 import seg3x02.carhms.domain.trails.TrailheadLocation
+import java.time.LocalDate
 
 // Ports extracted from the existing Cucumber test doubles.
 interface InvitationService {
@@ -21,5 +22,5 @@ enum class Forecast(val adverse: Boolean) {
 }
 
 fun interface WeatherService {
-    fun forecastAt(location: TrailheadLocation): Forecast
+    fun forecastAt(location: TrailheadLocation, date: LocalDate): Forecast
 }
