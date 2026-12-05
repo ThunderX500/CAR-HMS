@@ -22,3 +22,7 @@ L'IA a également ajouté le mécanisme technique d'émission des changements d'
 - [Rapport des tests (artefact)](https://github.com/ThunderX500/CAR-HMS/actions/runs/47460904525/artifacts/15906404468).
 - Le workflow initial a servi à la vérification unique de la demande de fusion; le workflow final est uniquement manuel (`workflow_dispatch`). Aucun bonus TDD n'est revendiqué : le workflow a été ajouté après l'implémentation.
 - Le rapport d'exécution vérifie le code à la révision `43bc70ea6de0041ef80894919e3f89634f10dca6`; les changements suivants concernent seulement cette note et le déclencheur du workflow.
+
+## Vérification finale du code
+
+L'IA a corrigé la transmission de la date de randonnée au service météorologique et ajouté la validation de la description. Les contrats vérifient désormais les émissions d'événements pour les transitions principales, l'absence d'événements lors des commandes refusées et la position annoncée dans le courriel de liste d'attente. Le workflow vérifie également le nombre de tests réellement exécutés. Aucun diagramme UML n'a été modifié.
