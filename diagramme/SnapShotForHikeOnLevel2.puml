@@ -1,0 +1,18 @@
+@startuml 
+participant "TrailApplicationService" as Service 
+participant "CcnApi" as API 
+
+Service -> Service: snapshotForHikeOn(trailName,Date)
+
+Service -> API: getTrailByName(trailName)
+
+API --> Service: return TrailSnapshot trail_snapshot
+
+Service -> Service: check if trail permits hiking and is open
+
+alt trail is not does not permit hiking or is not open
+Service -> Service: return null and log message
+else trail is acceptable
+Service -> Service: return TrailSnapshot trail_snapshot
+
+@enduml

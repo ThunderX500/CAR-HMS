@@ -1,0 +1,15 @@
+@startuml
+actor HikeOrganizer
+participant "CAR-HMS" as System
+participant "HikeEventsFacade" as Facade
+
+HikeOrganizer -> System: sendQuery(query)
+System -> Facade: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
+Facade --> System: return HikeEventId hike_id
+System --> HikeOrganizer: results
+
+note across
+  We assume only hike organizers can create a Hike.
+  Precondition: actor is a HikeOrganizer.
+end note
+@enduml

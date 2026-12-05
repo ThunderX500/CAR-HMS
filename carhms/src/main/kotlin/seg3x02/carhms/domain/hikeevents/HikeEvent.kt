@@ -29,6 +29,10 @@ class HikeEvent(
     val status: HikeStatus
         get() = history.last().to
 
+    // Livrable 1: completion is derived from the date and cancellation state.
+    fun isCompletedOn(date: java.time.LocalDate): Boolean =
+        status != HikeStatus.CANCELLED && schedule.date.isBefore(date)
+
     val statusHistory: List<StatusChangeRecord>
         get() = history.toList()
 
@@ -118,9 +122,11 @@ class HikeEvent(
         check(!schedule.hasStarted(occurredAt)) {
             "A hike that started on ${schedule.startDateTime} cannot be cancelled"
         }
+        val record = CancellationRecord(reason, cancelledBy, occurredAt)
         recordStatusChange(HikeStatus.CANCELLED, cancelledBy, occurredAt)
         activeSignUps.forEach { it.changeStatus(SignUpStatus.CANCELLED) }
-        return CancellationRecord(reason, cancelledBy, occurredAt).also { cancellation = it }
+        cancellation = record
+        return record
     }
 
     private fun promoteFirstWaitlisted() {

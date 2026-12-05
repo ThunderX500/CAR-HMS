@@ -1,0 +1,18 @@
+@startuml 
+
+participant "HikeEventsFacade" as Facade
+participant "HikeEvetsFactory" as Factory
+participant "HikeEventsRepository" as Repository
+
+Facade -> Facade : UpdateHikerInfo(hikerId,  name, phone, homeAddress,emergencyContact, skillLevel)
+
+Facade -> Repository: requireHike(hikerId)
+
+Repository--> Facade: return Hiker hiker
+
+Facade -> Facade: hiker.update_info() and return void
+
+Facade -> Repository: save(hiker)
+
+
+@enduml

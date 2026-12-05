@@ -1,0 +1,14 @@
+@startuml 
+
+actor Hiker
+participant "CAR-HMS" as System
+participant "HikerFacade" as Facade
+
+Hiker -> System: sendQuery(query)
+System -> Facade: upDateHikerInfo(hikerId,  name, phone, homeAddress,emergencyContact, skillLevel)
+Facade --> System: return Hiker hiker
+System --> Hiker: results
+
+
+
+@enduml

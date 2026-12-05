@@ -1,0 +1,17 @@
+@startuml 
+
+actor Hiker
+participant "CAR-HMS" as System
+participant "HikerFacade" as Facade
+
+Hiker -> System: sendQuery(query)
+System -> Facade: registerHiker(invitationCode, email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
+Facade --> System: return HikerId hiker_id
+System --> Hiker: results
+
+note across
+  Precondition: invitationCode is valid and non-blank.
+  Precondition: no existing hiker is registered with this email.
+end note
+
+@enduml

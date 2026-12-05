@@ -1,5 +1,10 @@
 package seg3x02.carhms
 
+import seg3x02.carhms.application.dtos.queries.*
+import seg3x02.carhms.domain.DomainEventEmitter
+import seg3x02.carhms.domain.DomainStateChange
+import seg3x02.carhms.application.services.*
+import seg3x02.carhms.application.usecases.implementation.ContractUseCases
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger as LogbackLogger
 import ch.qos.logback.classic.spi.ILoggingEvent
@@ -18,7 +23,7 @@ import seg3x02.carhms.domain.hikeevents.HikeEventCapacity
 import seg3x02.carhms.domain.hikeevents.HikeEventId
 import seg3x02.carhms.domain.hikeevents.HikeEventRepository
 import seg3x02.carhms.domain.hikeevents.HikeEventsFacade
-import seg3x02.carhms.domain.hikeevents.HikeEventsFactory
+import seg3x02.carhms.domain.hikeevents.StubHikeEventsFactory
 import seg3x02.carhms.domain.hikeevents.HikeSchedule
 import seg3x02.carhms.domain.hikeevents.HikeStatus
 import seg3x02.carhms.domain.hikeevents.HikeTitle
@@ -38,7 +43,7 @@ import seg3x02.carhms.domain.hikers.DateOfBirth
 import seg3x02.carhms.domain.hikers.EmergencyContact
 import seg3x02.carhms.domain.hikers.Hiker
 import seg3x02.carhms.domain.hikers.HikerFacade
-import seg3x02.carhms.domain.hikers.HikerFactory
+import seg3x02.carhms.domain.hikers.StubHikerFactory
 import seg3x02.carhms.domain.hikers.HikerId
 import seg3x02.carhms.domain.hikers.HikerRepository
 import seg3x02.carhms.domain.hikers.HomeAddress
@@ -165,7 +170,7 @@ class StubCcnTrailApi : CcnTrailApi {
     override fun getTrailByName(name: TrailName): Trail? = trails[name.normalized]
 }
 
-class InvitationLedger {
+class InvitationLedger : InvitationService {
 
     private val issued = LinkedHashMap<String, String>()
     private val used = LinkedHashSet<String>()
@@ -174,20 +179,20 @@ class InvitationLedger {
         issued[code] = email
     }
 
-    fun isUsable(code: String, email: String): Boolean = issued[code] == email && code !in used
+    override fun isUsable(code: String, email: String): Boolean = issued[code] == email && code !in used
 
-    fun markUsed(code: String) {
+    override fun markUsed(code: String) {
         used.add(code)
     }
 
     fun isUsed(code: String): Boolean = code in used
 }
 
-class RecordingNotifier {
+class RecordingNotifier : NotificationService {
 
     private val sent = mutableListOf<Triple<String, String, String>>()
 
-    fun send(recipient: String, kind: String, body: String = "") {
+    override fun send(recipient: String, kind: String, body: String) {
         sent.add(Triple(recipient, kind, body))
     }
 
@@ -198,13 +203,7 @@ class RecordingNotifier {
     fun bodiesOf(kind: String): List<String> = sent.filter { it.second == kind }.map { it.third }
 }
 
-enum class Forecast(val adverse: Boolean) {
-    CLEAR(false),
-    RAIN(true),
-    SNOW(true),
-}
-
-class StubWeatherService {
+class StubWeatherService : WeatherService {
 
     private var forecast = Forecast.CLEAR
     private var available = true
@@ -218,7 +217,7 @@ class StubWeatherService {
         available = false
     }
 
-    fun forecastAt(location: TrailheadLocation): Forecast {
+    override fun forecastAt(location: TrailheadLocation): Forecast {
         check(available) { "Previsions indisponibles pour ${location.description}" }
         return forecast
     }
@@ -232,9 +231,17 @@ data class HikerInfo(
     val skillLevel: HikerDifficulty,
 )
 
+class RecordingDomainEventEmitter : DomainEventEmitter {
+    val events = mutableListOf<DomainStateChange>()
+    override fun emit(event: DomainStateChange) {
+        events.add(event)
+    }
+}
+
 class CarhmsStepDefinitions {
 
     private lateinit var clock: MutableClock
+    private lateinit var eventEmitter: RecordingDomainEventEmitter
     private lateinit var hikerRepository: InMemoryHikerRepository
     private lateinit var hikeEventRepository: InMemoryHikeEventRepository
     private lateinit var trailApi: StubCcnTrailApi
@@ -245,6 +252,7 @@ class CarhmsStepDefinitions {
     private lateinit var invitations: InvitationLedger
     private lateinit var notifier: RecordingNotifier
     private lateinit var weather: StubWeatherService
+    private lateinit var commands: ContractUseCases
 
     private var fillerCount = 0
     private var lastResult: Result<Any?> = Result.success(null)
@@ -304,12 +312,15 @@ class CarhmsStepDefinitions {
         hikerRepository = InMemoryHikerRepository()
         hikeEventRepository = InMemoryHikeEventRepository()
         trailApi = StubCcnTrailApi()
-        hikerFacade = HikerFacade(HikerFactory(), hikerRepository, clock)
-        hikeEventsFacade = HikeEventsFacade(HikeEventsFactory(clock), hikeEventRepository, clock)
+        eventEmitter = RecordingDomainEventEmitter()
+        hikerFacade = HikerFacade(StubHikerFactory(), hikerRepository, clock, eventEmitter)
+        hikeEventsFacade = HikeEventsFacade(StubHikeEventsFactory(clock), hikeEventRepository, clock, eventEmitter)
         trailService = TrailApplicationService(trailApi)
         invitations = InvitationLedger()
         notifier = RecordingNotifier()
         weather = StubWeatherService()
+        commands = ContractUseCases(hikerFacade, hikeEventsFacade,
+            trailService, invitations, AdministratorService { isAdmin(it) }, notifier, weather, clock)
         fillerCount = 0
         lastResult = Result.success(null)
         organizerEmail = ""
@@ -587,6 +598,7 @@ class CarhmsStepDefinitions {
     fun systemRegistersHikerWithActiveMembership() {
         val id = lastResult.getOrThrow() as HikerId
         assertEquals(MembershipStatus.ACTIVE, hikerRepository.findById(id)!!.membershipStatus)
+        assertTrue(eventEmitter.events.any { it.aggregateId == id.value && it.operation == "HikerRegistered" })
     }
 
     @Then("le code d'invitation devient utilise")
@@ -889,7 +901,7 @@ class CarhmsStepDefinitions {
 
     @When("le randonneur demande la liste de ses inscriptions")
     fun hikerRequestsOwnSignUps() {
-        listedSignUps = hikeEventsFacade.listHikerSignUps(EventEmail(actorEmail))
+        listedSignUps = commands.listHikerSignUps(HikerSignUpsQuery(actorEmail))
         lastQueryResult = listedSignUps
     }
 
@@ -944,7 +956,7 @@ class CarhmsStepDefinitions {
 
     @When("un visiteur demande la liste des randonnees ouvertes")
     fun visitorRequestsOpenHikes() {
-        listedHikes = hikeEventsFacade.listOpenHikes()
+        listedHikes = commands.listOpenHikes()
         lastQueryResult = listedHikes
     }
 
@@ -1060,7 +1072,7 @@ class CarhmsStepDefinitions {
 
     @When("un utilisateur demande les details de cette randonnee")
     fun userRequestsHikeDetails() {
-        lastResult = runCatching { hikeEventsFacade.viewHikeDetails(requestedHikeId!!) }
+        lastResult = runCatching { commands.viewHikeDetails(HikeDetailsQuery(requestedHikeId!!.value)) }
         viewedHike = lastResult.getOrNull() as? HikeEvent
     }
 
@@ -1117,11 +1129,7 @@ class CarhmsStepDefinitions {
 
     @When("le randonneur demande les randonnees correspondant a son niveau")
     fun hikerRequestsHikesMatchingSkillLevel() {
-        val hiker = hikerRepository.findByEmail(HikerEmail(actorEmail))!!
-        listedHikes = hikeEventsFacade.listHikesMatchingSkillLevel(
-            EventEmail(actorEmail),
-            toEventDifficulty(hiker.skillLevel),
-        )
+        listedHikes = commands.listHikesMatchingSkillLevel(MatchingHikesQuery(actorEmail))
         lastQueryResult = listedHikes
     }
 
@@ -1509,27 +1517,9 @@ class CarhmsStepDefinitions {
 
     @When("le systeme envoie le rappel de randonnee")
     fun systemSendsTheHikeReminder() {
-        val hike = currentHike()
         lastResult = runCatching {
-            check(hike.status != HikeStatus.CANCELLED) { "Une randonnee annulee ne recoit pas de rappel" }
-            val forecast = runCatching { weather.forecastAt(hike.trail.trailhead) }.getOrNull()
-            val warning = forecast?.takeIf { it.adverse }
-            val body = buildString {
-                append("Rappel: ${hike.title}")
-                append(" | date=${hike.schedule.date}")
-                append(" | depart=${hike.schedule.startTime}")
-                append(" | sentier=${hike.trail.name}")
-                append(" | point de depart=${hike.trail.trailhead.description}")
-                if (warning != null) {
-                    append(" | $WEATHER_WARNING=${warning.name}")
-                }
-            }
-            val recipients = hike.activeSignUps
-                .filter { it.status == SignUpStatus.CONFIRMED }
-                .map { it.hiker.email.value }
-            recipients.forEach { notifier.send(it, REMINDER_EMAIL, body) }
-            reminderRecipients = recipients
-            recipients
+            commands.sendHikeReminder(SendHikeReminderQuery(currentHike().id.value))
+                .also { reminderRecipients = it }
         }
     }
 
@@ -1721,27 +1711,9 @@ class CarhmsStepDefinitions {
     private fun submitCreateHike() {
         hikeCountBefore = hikeEventRepository.count
         lastResult = runCatching {
-            val organizer = hikerRepository.findByEmail(HikerEmail(organizerEmail))
-                ?: throw NoSuchElementException("Organisateur inconnu: $organizerEmail")
-            val snapshot = trailService.snapshotForHikeOn(hikeTrailName, hikeDate)
-                ?: throw NoSuchElementException("Sentier indisponible: $hikeTrailName")
-            check(organizer.isOrganizer) { "$organizerEmail n'est pas organisateur de randonnee" }
-            val certification = organizer.certification!!
-            check(certification.isValidOn(hikeDate)) {
-                "La certification de $organizerEmail n'est pas valide le $hikeDate"
-            }
-            check(organizer.canOrganizeHikeOfDifficulty(toHikerDifficulty(snapshot.difficulty), hikeDate)) {
-                "$organizerEmail ne peut pas organiser une randonnee de difficulte ${snapshot.difficulty.label}"
-            }
-            hikeEventsFacade.createHike(
-                organizer = OrganizerRef(EventEmail(organizerEmail), organizer.name.fullName),
-                title = HikeTitle("Randonnee $hikeTrailName"),
-                description = "Randonnee guidee sur le sentier $hikeTrailName",
-                trail = snapshot,
-                schedule = HikeSchedule(hikeDate, LocalTime.of(9, 0), Duration.ofHours(4)),
-                signUpWindow = SignUpWindow(hikeDate, signUpDeadline),
-                capacity = HikeEventCapacity(10),
-            )
+            commands.createHike(CreateHikeQuery(organizerEmail, "Randonnee $hikeTrailName",
+                "Randonnee guidee sur le sentier $hikeTrailName", hikeTrailName, hikeDate,
+                LocalTime.of(9, 0), Duration.ofHours(4), signUpDeadline, 10))
         }
         createdHikeId = lastResult.getOrNull() as? HikeEventId
     }
@@ -1749,25 +1721,10 @@ class CarhmsStepDefinitions {
     private fun submitRegisterHiker() {
         hikerCountBefore = hikerRepository.count
         lastResult = runCatching {
-            require(invitations.isUsable(invitationCode, memberEmail)) {
-                "Le code d'invitation $invitationCode n'est pas utilisable pour $memberEmail"
-            }
-            val dateOfBirth = DateOfBirth(memberDateOfBirth)
-            val waiver = WaiverAcceptance.accept(dateOfBirth, clock.today(), guardianName)
-            val hikerId = hikerFacade.registerHiker(
-                invitationCode = invitationCode,
-                email = HikerEmail(memberEmail),
-                name = PersonName("Ava", "Tremblay"),
-                phone = PhoneNumber(DEFAULT_PHONE),
-                homeAddress = HomeAddress("12 rue Principale, Gatineau"),
-                dateOfBirth = dateOfBirth,
-                emergencyContact = EmergencyContact("Contact d'urgence", PhoneNumber(DEFAULT_PHONE)),
-                skillLevel = HikerDifficulty.MODERATE,
-                waiver = waiver,
-            )
-            invitations.markUsed(invitationCode)
-            targetHikerEmail = memberEmail
-            hikerId
+            commands.registerHiker(RegisterHikerQuery(invitationCode, memberEmail, "fixture-password",
+                "Ava", "Tremblay", DEFAULT_PHONE, "12 rue Principale, Gatineau", memberDateOfBirth,
+                "Contact d'urgence", DEFAULT_PHONE, HikerDifficulty.MODERATE.label, true, guardianName))
+                .also { targetHikerEmail = memberEmail }
         }
     }
 
@@ -1775,24 +1732,10 @@ class CarhmsStepDefinitions {
         val hike = currentHike()
         waitlistBefore = hike.waitlist.map { it.id.value }
         lastResult = runCatching {
-            val hiker = hikerRepository.findByEmail(HikerEmail(actorEmail))
-                ?: throw NoSuchElementException("Randonneur inconnu: $actorEmail")
-            check(hiker.canSignUpForHikes) { "L'adhesion de $actorEmail ne permet pas de s'inscrire" }
-            check(hiker.canJoinHikeOfDifficulty(toHikerDifficulty(hike.trail.difficulty))) {
-                "Le niveau de $actorEmail ne permet pas la difficulte ${hike.trail.difficulty.label}"
+            commands.signUpForHike(SignUpForHikeQuery(actorEmail, hike.id.value)).also { id ->
+                signUpOwners[id.value] = hike.id to actorEmail
+                currentSignUpId = id
             }
-            val signUpId = hikeEventsFacade.signUpForHike(
-                HikerRef(EventEmail(actorEmail), hiker.name.fullName),
-                hike.id,
-                SignUpTime(LocalDateTime.now(clock)),
-            )
-            signUpOwners[signUpId.value] = hike.id to actorEmail
-            currentSignUpId = signUpId
-            notifier.send(
-                actorEmail,
-                if (signUpOf(signUpId).status == SignUpStatus.CONFIRMED) CONFIRMATION_EMAIL else WAITLIST_EMAIL,
-            )
-            signUpId
         }
     }
 
@@ -1804,22 +1747,16 @@ class CarhmsStepDefinitions {
         val firstWaitlisted = hike.waitlist.firstOrNull { it.id != signUpId }?.id
         promotedSignUpId = null
         lastResult = runCatching {
-            val status = hikeEventsFacade.cancelSignUp(EventEmail(actorEmail), signUpId)
-            promotedSignUpId = firstWaitlisted?.takeIf { signUpOf(it).status == SignUpStatus.CONFIRMED }
-            promotedSignUpId?.let { notifier.send(signUpOf(it).hiker.email.value, PROMOTION_EMAIL) }
-            status
+            commands.cancelSignUp(CancelSignUpQuery(actorEmail, signUpId.value)).also {
+                promotedSignUpId = firstWaitlisted?.takeIf { signUpOf(it).status == SignUpStatus.CONFIRMED }
+            }
         }
     }
 
     private fun submitViewHikerDetails() {
         viewedHiker = null
         lastResult = runCatching {
-            val target = hikerRepository.findByEmail(HikerEmail(targetHikerEmail))
-                ?: throw NoSuchElementException("Randonneur inconnu: $targetHikerEmail")
-            check(isAdmin(actorEmail) || actorEmail == targetHikerEmail) {
-                "$actorEmail ne peut pas consulter les informations de $targetHikerEmail"
-            }
-            hikerFacade.viewHikerDetails(target.id, HikerEmail(actorEmail)).also { viewedHiker = it }
+            commands.viewHikerDetails(HikerDetailsQuery(targetHikerEmail, actorEmail)).also { viewedHiker = it }
         }
     }
 
@@ -1831,15 +1768,8 @@ class CarhmsStepDefinitions {
         val target = hikerRepository.findByEmail(HikerEmail(targetHikerEmail))!!
         infoBefore = infoOf(target)
         lastResult = runCatching {
-            check(isAdmin(actorEmail) || actorEmail == targetHikerEmail) {
-                "$actorEmail ne peut pas modifier les informations de $targetHikerEmail"
-            }
-            hikerFacade.updateHikerInfo(
-                hikerId = target.id,
-                phone = phone?.let { PhoneNumber(it) },
-                homeAddress = homeAddress?.let { HomeAddress(it) },
-                skillLevel = skill,
-            )
+            commands.updateHikerInfo(UpdateHikerInfoQuery(targetHikerEmail, phoneNumber = phone,
+                homeAddress = homeAddress, skillLevel = skill?.label, requestedBy = actorEmail))
         }
     }
 
@@ -1847,10 +1777,7 @@ class CarhmsStepDefinitions {
         requestedMembershipStatus = MembershipStatus.fromLabel(label)
         val target = ensureSubjectHiker()
         lastResult = runCatching {
-            check(isAdmin(actorEmail)) { "Seul un administrateur peut modifier un statut d'adhesion" }
-            val status = MembershipStatus.fromLabel(label)
-                ?: throw IllegalArgumentException("Statut d'adhesion inconnu: $label")
-            hikerFacade.updateMembershipStatus(target.id, status, HikerEmail(actorEmail))
+            commands.updateMembershipStatus(UpdateMembershipStatusQuery(target.email.value, label, actorEmail))
         }
     }
 
@@ -1863,16 +1790,13 @@ class CarhmsStepDefinitions {
         requestedCertification = null
         val target = ensureSubjectHiker()
         lastResult = runCatching {
-            check(isAdmin(actorEmail)) { "Seul un administrateur peut enregistrer une certification" }
-            val organizerLevel = HikerDifficulty.fromLabel(level)
-                ?: throw IllegalArgumentException("Niveau d'organisateur inconnu: $level")
-            val certification = LeaderCertification(
-                CertificationNumber(number),
-                CertificationValidity(issuedOn, expiresOn),
-                organizerLevel,
-            )
-            requestedCertification = certification
-            hikerFacade.registerLeaderCertification(target.id, certification, HikerEmail(actorEmail))
+            commands.registerLeaderCertification(RegisterLeaderCertificationQuery(
+                target.email.value, number, issuedOn, expiresOn, level, actorEmail))
+                .also {
+                    requestedCertification = LeaderCertification(CertificationNumber(number),
+                        CertificationValidity(issuedOn, expiresOn),
+                        requireNotNull(HikerDifficulty.fromLabel(level)))
+                }
         }
     }
 
@@ -1880,8 +1804,7 @@ class CarhmsStepDefinitions {
         signUpStatusesBefore = statusesOf(currentHikeId!!)
         closeRecord = null
         lastResult = runCatching {
-            hikeEventsFacade.closeHike(currentHikeId!!, ActorRef.process(CLOSING_PROCESS))
-                .also { closeRecord = it }
+            commands.closeHike(CloseHikeQuery(currentHikeId!!.value)).also { closeRecord = it }
         }
     }
 
@@ -1892,15 +1815,10 @@ class CarhmsStepDefinitions {
         cancellationRecord = null
         val recipients = hike.activeSignUps.map { it.hiker.email.value }
         lastResult = runCatching {
-            check(isAdmin(actorEmail) || actorEmail == hike.organizer.email.value) {
-                "$actorEmail ne peut pas annuler la randonnee ${hike.id}"
+            commands.cancelHike(CancelHikeQuery(hike.id.value, actorEmail, reason)).also {
+                cancellationRecord = it
+                cancellationRecipients = recipients
             }
-            require(reason.isNotBlank()) { "Le motif d'annulation est obligatoire" }
-            val record = hikeEventsFacade.cancelHike(hike.id, ActorRef.user(EventEmail(actorEmail)), reason)
-            cancellationRecord = record
-            cancellationRecipients = recipients
-            recipients.forEach { notifier.send(it, CANCELLATION_EMAIL, reason) }
-            record
         }
     }
 
@@ -2055,7 +1973,7 @@ class CarhmsStepDefinitions {
     }
 
     private fun runSearch() {
-        listedHikes = hikeEventsFacade.searchHikes(searchTrailName, searchDate, searchDifficulty)
+        listedHikes = commands.searchHikes(SearchHikesQuery(searchTrailName, searchDate, searchDifficulty?.label))
         lastQueryResult = listedHikes
     }
 

@@ -1,0 +1,15 @@
+@startuml    
+actor Hiker
+participant "CAR-HMS" as System
+participant "HikeEventsFacade" as Facade
+
+Hiker -> System: sendQuery(query)
+
+System -> Facade: signUpForHike(hiker,HikerRef,hikeId,requestedAt)
+
+Facade --> System: return SignupId signupId
+
+Facade --> System: return results
+
+
+@enduml

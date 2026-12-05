@@ -1,0 +1,56 @@
+@startuml
+
+class Hiker {
+  - id: HikerId
+  - email: EmailAddress
+  - name: PersonName
+  - phone: PhoneNumber
+  - homeAddress: HomeAddress
+  - dateOfBirth: DateOfBirth
+  - emergencyContact: EmergencyContact
+  - skillLevel: Difficulty
+  - waiver: WaiverAcceptance
+  - membershipStatus: MembershipStatus
+  - membershipChanges: List<MembershipChange>
+  - certificationRegistration: CertificationRegistration
+  + membershipHistory: List<MembershipChange>
+  + certification: LeaderCertification
+  + isOrganizer: Boolean
+  + canSignUpForHikes: Boolean
+  + ageOn(today: LocalDate): Int
+  + isMinorOn(today: LocalDate): Boolean
+  + canJoinHikeOfDifficulty(trail: Difficulty): Boolean
+  + canOrganizeHikeOfDifficulty(trail: Difficulty, on: LocalDate): Boolean
+  + updateInfo(name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, emergencyContact: EmergencyContact, skillLevel: Difficulty): void
+  + changeMembershipStatus(membershipStatus: MembershipStatus, actor: EmailAddress, occurredAt: LocalDateTime): MembershipChange
+  + registerCertification(certification: LeaderCertification, actor: EmailAddress, occurredAt: LocalDateTime): LeaderCertification
+}
+
+class HikerFacade {
+  - factory: HikerFactory
+  - repository: HikerRepository
+  - clock: Clock
+  + registerHiker(invitationCode: String, email: EmailAddress, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, dateOfBirth: DateOfBirth, emergencyContact: EmergencyContact, skillLevel: Difficulty, waiver: WaiverAcceptance): HikerId
+  + viewHikerDetails(hikerId: HikerId, requestedBy: EmailAddress): Hiker
+  + updateHikerInfo(hikerId: HikerId, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, emergencyContact: EmergencyContact, skillLevel: Difficulty): Hiker
+  + updateMembershipStatus(hikerId: HikerId, membershipStatus: MembershipStatus, updatedBy: EmailAddress): Hiker
+  + registerLeaderCertification(hikerId: HikerId, certification: LeaderCertification, registeredBy: EmailAddress): Hiker
+  - requireHiker(hikerId: HikerId): Hiker
+}
+
+class HikerFactory {
+  + createHiker(email: EmailAddress, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, dateOfBirth: DateOfBirth, emergencyContact: EmergencyContact, skillLevel: Difficulty, waiver: WaiverAcceptance): Hiker
+}
+
+interface HikerRepository {
+  + save(hiker: Hiker): void
+  + findById(hikerId: HikerId): Hiker
+  + findByEmail(email: EmailAddress): Hiker
+}
+
+HikerFacade "1" --> "1" HikerRepository
+HikerFacade "1" --> "1" HikerFactory
+HikerFacade "1" ..> "*" Hiker : returns Hiker objects built by factory
+HikerRepository --> "1" Hiker : returns created objects to Facade
+
+@enduml
