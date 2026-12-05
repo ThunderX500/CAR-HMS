@@ -44,10 +44,10 @@ alt Autorisé
    App -> Hikers: updateMembershipStatus(id, status, actor)
    Hikers -> Repo: findById(id)
    Repo --> Hikers: Hiker
-   Hikers -> Hiker: changeMembershipStatus(status, actor, now)
-   Hiker --> Hikers: MembershipChange
-   Hikers -> Repo: save(hiker)
    opt Ancien statut différent
+    Hikers -> Hiker: changeMembershipStatus(status, actor, now)
+    Hiker --> Hikers: MembershipChange
+    Hikers -> Repo: save(hiker)
     Hikers -> Events: emit(MembershipStatusChanged, id, from, to)
    end
    Hikers --> App: Hiker
@@ -56,16 +56,20 @@ alt Autorisé
    App -> Hikers: registerLeaderCertification(id, certification, actor)
    Hikers -> Repo: findById(id)
    Repo --> Hikers: Hiker
-   Hikers -> Hiker: registerCertification(certification, actor, now)
-   alt Certification valide à la date courante
-    Hiker --> Hikers: LeaderCertification
-    Hikers -> Repo: save(hiker)
-    opt Certification différente
+   alt Certification identique et valide
+    Hikers --> App: Hiker (aucun changement)
+   else Certification différente
+    Hikers -> Hiker: registerCertification(certification, actor, now)
+    alt Certification valide à la date courante
+     Hiker --> Hikers: LeaderCertification
+     Hikers -> Repo: save(hiker)
      Hikers -> Events: emit(LeaderCertificationRegistered, id)
+     Hikers --> App: Hiker
+    else Certification invalide
+     Hiker --> Hikers: IllegalArgumentException
+     Hikers --> App: exception
     end
-    Hikers --> App: Hiker
-   else Certification invalide
-    Hiker --> Hikers: IllegalArgumentException
+   else Certification identique mais invalide
     Hikers --> App: exception
    end
   end

@@ -5,20 +5,24 @@ hide footbox
 autonumber
 actor "Randonneur" as User
 participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
 participant "HikeEventsFacade" as Hikes
 database "HikeEventRepository\n(interface)" as Repo
 participant "HikeEvent" as Event
-participant "SignUp" as Signup
+participant "Inscription annulée: SignUp" as Signup
+participant "Premier en attente: SignUp" as Promoted
 participant "DomainEventEmitter" as Events
 participant "NotificationService" as Notify
 
 alt listHikerSignUps(query)
  User -> App: listHikerSignUps(query)
- App -> Hikes: listHikerSignUps(email)
- Hikes -> Repo: findByHiker(email)
+ App -> Hikers: findByEmail(email)
+ Hikers --> App: Hiker (sinon erreur)
+ App -> Hikes: listHikerSignUps(hikerId)
+ Hikes -> Repo: findByHiker(hikerId)
  Repo --> Hikes: List<HikeEvent>
  loop Chaque randonnée
-  Hikes -> Event: signUpsOf(email)
+  Hikes -> Event: signUpsOf(hikerId)
   Event --> Hikes: List<SignUp>
  end
  Hikes -> Hikes: filtrer actifs et trier requestedAt
@@ -32,15 +36,17 @@ else cancelSignUp(query)
  Hikes --> App: HikeEvent ou null
  alt Trouvée
   App -> App: mémoriser premier en attente (hors id)
-  App -> Hikes: cancelSignUp(email, id)
+  App -> Hikers: findByEmail(email)
+  Hikers --> App: Hiker (sinon erreur)
+  App -> Hikes: cancelSignUp(hikerId, id)
   Hikes -> Repo: findBySignUpId(id)
   Repo --> Hikes: HikeEvent
-  Hikes -> Event: cancelSignUp(email, id, now)
+  Hikes -> Event: cancelSignUp(hikerId, id, now)
   alt Propriétaire correct, statut et échéance valides
    Event -> Signup: changeStatus(CANCELLED)
    opt Place confirmée libérée et liste non vide
     Event -> Event: promoteFirstWaitlisted()
-    Event -> Signup: changeStatus(CONFIRMED) (premier)
+    Event -> Promoted: changeStatus(CONFIRMED)
    end
    Event -> Event: syncStatusWithOccupancy()
    Event --> Hikes: CANCELLED

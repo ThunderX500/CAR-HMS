@@ -7,6 +7,7 @@ actor "Organisateur responsable / administrateur" as User
 participant "ContractUseCases" as App
 participant "HikeEventsFacade" as Hikes
 participant "AdministratorService" as Admin
+participant "HikerFacade" as Hikers
 participant "NotificationService" as Notify
 
 User -> App: cancelHike(query)
@@ -14,6 +15,11 @@ App -> Hikes: viewHikeDetails(hikeId)
 Hikes --> App: HikeEvent ou erreur
 App -> Admin: isAdmin(cancelledBy)
 Admin --> App: Boolean
+opt Non administrateur
+ App -> Hikers: findByEmail(cancelledBy)
+ Hikers --> App: Hiker ou null
+ App -> App: comparer HikerId avec organizer.hikerId
+end
 alt Autorisé et motif non vide
  App -> Hikes: cancelHike(hikeId, actor, reason)
  alt Randonnée non commencée et non annulée

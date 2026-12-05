@@ -7,6 +7,7 @@ actor "Organisateur responsable / administrateur" as User
 participant "ContractUseCases" as App
 participant "HikeEventsFacade" as Hikes
 participant "AdministratorService" as Admin
+participant "HikerFacade" as Hikers
 database "HikeEventRepository\n(interface)" as Repo
 participant "HikeEvent" as Event
 participant "SignUp" as Signup
@@ -21,6 +22,11 @@ Hikes --> App: HikeEvent ou exception
 alt Randonnée trouvée
  App -> Admin: isAdmin(cancelledBy)
  Admin --> App: Boolean
+ opt Non administrateur
+  App -> Hikers: findByEmail(cancelledBy)
+  Hikers --> App: Hiker ou null
+  App -> App: comparer HikerId avec organizer.hikerId
+ end
  alt Admin ou organisateur responsable et motif valide
   App -> App: mémoriser destinataires actifs
   App -> Hikes: cancelHike(hikeId, actor, reason)

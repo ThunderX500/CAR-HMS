@@ -95,6 +95,26 @@ enum Difficulty <<value object>> {
   VERY_DIFFICULT
 }
 }
+package "Invitation aggregate" {
+class Invitation <<aggregate root>> {
+  + id: InvitationId
+  + code: InvitationCode
+  + email: EmailAddress
+  + used: Boolean
+  + isUsableFor(requestedEmail: EmailAddress): Boolean
+  + consume(): Invitation
+}
+class InvitationId <<value object>> {
+  + value: String
+}
+class InvitationCode <<value object>> {
+  + value: String
+}
+}
+interface InvitationRepository {
+  + findByCode(code: InvitationCode): Invitation?
+  + save(invitation: Invitation): Unit
+}
 interface HikerFactory {
   + createHiker(email: EmailAddress, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, dateOfBirth: DateOfBirth, emergencyContact: EmergencyContact, skillLevel: Difficulty, waiver: WaiverAcceptance): Hiker
 }
@@ -108,6 +128,7 @@ class HikerFacade <<facade>> {
   - repository: HikerRepository
   - clock: Clock
   - events: DomainEventEmitter
+  - invitations: InvitationRepository
   + registerHiker(invitationCode: String, email: EmailAddress, name: PersonName, phone: PhoneNumber, homeAddress: HomeAddress, dateOfBirth: DateOfBirth, emergencyContact: EmergencyContact, skillLevel: Difficulty, waiver: WaiverAcceptance): HikerId
   + viewHikerDetails(hikerId: HikerId, requestedBy: EmailAddress): Hiker
   + updateHikerInfo(hikerId: HikerId, name: PersonName?, phone: PhoneNumber?, homeAddress: HomeAddress?, emergencyContact: EmergencyContact?, skillLevel: Difficulty?): Hiker
@@ -128,26 +149,31 @@ class DomainStateChange <<domain event>> {
 }
 DomainEventEmitter ..> DomainStateChange : emits
 Hiker "1" *-- "1" HikerId
-Hiker "1" *-- "1" EmailAddress
+Hiker "0..*" o-- "1" EmailAddress
 Hiker "1" *-- "1" PersonName
-Hiker "1" *-- "1" PhoneNumber
+Hiker "0..*" o-- "1" PhoneNumber
 Hiker "1" *-- "1" HomeAddress
 Hiker "1" *-- "1" DateOfBirth
 Hiker "1" *-- "1" EmergencyContact
 Hiker "1" *-- "1" WaiverAcceptance
 Hiker "1" *-- "0..*" MembershipChange
 Hiker "1" *-- "0..1" CertificationRegistration
-EmergencyContact "1" *-- "1" PhoneNumber
+EmergencyContact "0..*" o-- "1" PhoneNumber
 CertificationRegistration "1" *-- "1" LeaderCertification
 LeaderCertification "1" *-- "1" CertificationNumber
 LeaderCertification "1" *-- "1" CertificationValidity
-Hiker "1" --> "1" MembershipStatus
-Hiker "1" --> "1" Difficulty
-LeaderCertification "1" --> "1" Difficulty
-MembershipChange "1" --> "1" MembershipStatus : from
-MembershipChange "1" --> "1" MembershipStatus : to
-MembershipChange "1" *-- "1" EmailAddress : actor
-CertificationRegistration "1" *-- "1" EmailAddress : actor
+Hiker "0..*" --> "1" MembershipStatus
+Hiker "0..*" --> "1" Difficulty
+LeaderCertification "0..*" --> "1" Difficulty
+MembershipChange "0..*" --> "1" MembershipStatus : from
+MembershipChange "0..*" --> "1" MembershipStatus : to
+MembershipChange "0..*" o-- "1" EmailAddress : actor
+CertificationRegistration "0..*" o-- "1" EmailAddress : actor
+Invitation "1" *-- "1" InvitationId
+Invitation "1" *-- "1" InvitationCode
+Invitation "0..*" o-- "1" EmailAddress
+HikerFacade "1" --> "1" InvitationRepository
+InvitationRepository ..> Invitation : stores and retrieves
 HikerFacade "1" --> "1" HikerFactory
 HikerFacade "1" --> "1" HikerRepository
 HikerFacade "1" --> "1" DomainEventEmitter
@@ -155,6 +181,7 @@ HikerFactory ..> Hiker : creates
 HikerRepository ..> Hiker : stores and retrieves
 note bottom of DomainStateChange
   Operations: HikerRegistered, HikerInfoUpdated,
-  MembershipStatusChanged, LeaderCertificationRegistered.
+  MembershipStatusChanged, LeaderCertificationRegistered,
+  InvitationConsumed (invitation identity, not secret code).
 end note
 @enduml

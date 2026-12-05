@@ -109,17 +109,17 @@ Trail "1" *-- "1" TrailName
 Trail "1" *-- "1" OpeningSeason
 Trail "1" *-- "1" TrailLocation
 Trail "1" *-- "1" TrailRoute
-Trail "1" *-- "1" TrailheadLocation
+Trail "0..*" o-- "1" TrailheadLocation
 Trail "1" *-- "1" CcnPublication
-Trail "1" --> "1" TrailType
-Trail "1" --> "1" TrailSurface
-Trail "1" --> "1" Difficulty
-Trail "1" --> "1" ParkingAvailability
-Trail "1" --> "1" HikingPermission
+Trail "0..*" --> "1" TrailType
+Trail "0..*" --> "1" TrailSurface
+Trail "0..*" --> "1" Difficulty
+Trail "0..*" --> "1" ParkingAvailability
+Trail "0..*" --> "1" HikingPermission
 TrailLocation "1" *-- "1" TrailSector
 TrailLocation "1" *-- "1" TrailZone
-TrailSnapshot "1" *-- "1" TrailheadLocation
-TrailSnapshot "1" --> "1" Difficulty
+TrailSnapshot "0..*" o-- "1" TrailheadLocation
+TrailSnapshot "0..*" --> "1" Difficulty
 Trail ..> TrailSnapshot : creates immutable snapshot
 TrailController "1" --> "1" TrailApplicationService
 TrailApplicationService "1" --> "1" CcnTrailApi

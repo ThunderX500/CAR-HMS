@@ -24,15 +24,16 @@ alt Membre actif et difficulté admissible
  App -> Hikes: signUpForHike(hikerRef, hikeId, requestedAt)
  Hikes -> Repo: findById(hikeId)
  Repo --> Hikes: HikeEvent
- Hikes -> Factory: nextSignUpId()
- Factory --> Hikes: SignUpId
- Hikes -> Event: register(id, hikerRef, requestedAt)
+ Hikes -> Event: register(hikerRef, requestedAt, factory)
  alt Randonnée accepte inscriptions, délai valide, aucun doublon
   alt Place libre
-   Event -> Event: créer SignUp(CONFIRMED)
+   Event -> Factory: createSignUp(hikeId, hikerRef, time, CONFIRMED)
+   Factory --> Event: SignUp
   else Capacité atteinte
-   Event -> Event: créer SignUp(WAITLISTED)
+   Event -> Factory: createSignUp(hikeId, hikerRef, time, WAITLISTED)
+   Factory --> Event: SignUp
   end
+  Event -> Event: valider et ajouter SignUp
   Event -> Event: syncStatusWithOccupancy()
   Event --> Hikes: SignUp
   Hikes -> Repo: save(event)

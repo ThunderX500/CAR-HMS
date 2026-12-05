@@ -20,7 +20,6 @@ class ContractUseCases(
     private val hikers: HikerFacade,
     private val hikes: HikeEventsFacade,
     private val trails: TrailApplicationService,
-    private val invitations: InvitationService,
     private val administrators: AdministratorService,
     private val notifications: NotificationService,
     private val weather: WeatherService,
@@ -57,8 +56,7 @@ class ContractUseCases(
 
     override fun listHikesMatchingSkillLevel(query: MatchingHikesQuery): List<HikeEvent> {
         val member = hiker(query.hikerEmail)
-        return hikes.listHikesMatchingSkillLevel(EventEmail(query.hikerEmail),
-            EventDifficulty.valueOf(member.skillLevel.name))
+        return hikes.listHikesMatchingSkillLevel(EventDifficulty.valueOf(member.skillLevel.name))
     }
 
     override fun createHike(query: CreateHikeQuery): HikeEventId {
@@ -72,16 +70,13 @@ class ContractUseCases(
             "Certification ou niveau d'organisateur invalide"
         }
         return hikes.createHike(
-            OrganizerRef(EventEmail(query.organizerEmail), organizer.name.fullName),
+            OrganizerRef(organizer.id, EventEmail(query.organizerEmail), organizer.name.fullName),
             HikeTitle(query.title), query.description, snapshot,
             HikeSchedule(query.date, query.startTime, query.expectedDuration),
             SignUpWindow(query.date, query.signUpDeadline), HikeEventCapacity(query.capacity))
     }
 
     override fun registerHiker(query: RegisterHikerQuery): HikerId {
-        require(invitations.isUsable(query.invitationCode, query.email)) {
-            "Code d'invitation inutilisable"
-        }
         require(query.waiverAccepted) { "La decharge doit etre acceptee" }
         val dob = DateOfBirth(query.dateOfBirth)
         val waiver = WaiverAcceptance.accept(dob, LocalDate.now(clock), query.legalGuardianName)
@@ -90,7 +85,6 @@ class ContractUseCases(
             HomeAddress(query.homeAddress), dob,
             EmergencyContact(query.emergencyContactName, PhoneNumber(query.emergencyContactPhone)),
             hikerDifficulty(query.skillLevel), waiver)
-        invitations.markUsed(query.invitationCode)
         return id
     }
 
@@ -101,10 +95,10 @@ class ContractUseCases(
         check(member.canJoinHikeOfDifficulty(HikerDifficulty.valueOf(hike.trail.difficulty.name))) {
             "Niveau d'habilete insuffisant"
         }
-        val id = hikes.signUpForHike(HikerRef(EventEmail(query.hikerEmail), member.name.fullName),
+        val id = hikes.signUpForHike(HikerRef(member.id, EventEmail(query.hikerEmail), member.name.fullName),
             hike.id, SignUpTime(LocalDateTime.now(clock)))
         val updated = hikes.viewHikeDetails(hike.id)
-        val signUp = updated.signUpsOf(EventEmail(query.hikerEmail)).first { it.id == id }
+        val signUp = updated.signUpsOf(member.id).first { it.id == id }
         if (signUp.status == SignUpStatus.CONFIRMED) {
             notifications.send(query.hikerEmail, "confirmation")
         } else {
@@ -115,17 +109,17 @@ class ContractUseCases(
     }
 
     override fun listHikerSignUps(query: HikerSignUpsQuery): List<SignUp> =
-        hikes.listHikerSignUps(EventEmail(query.hikerEmail))
+        hikes.listHikerSignUps(hiker(query.hikerEmail).id)
 
     override fun cancelSignUp(query: CancelSignUpQuery): SignUpStatus {
         val id = SignUpId(query.signUpId)
         val hike = hikes.findBySignUpId(id)
             ?: throw NoSuchElementException("Inscription inconnue: $id")
         val first = hike.waitlist.firstOrNull { it.id != id }
-        val status = hikes.cancelSignUp(EventEmail(query.hikerEmail), id)
+        val status = hikes.cancelSignUp(hiker(query.hikerEmail).id, id)
         if (first != null) {
             val updated = hikes.viewHikeDetails(hike.id)
-            val promoted = updated.signUpsOf(first.hiker.email).firstOrNull { it.id == first.id }
+            val promoted = updated.signUpsOf(first.hiker.hikerId).firstOrNull { it.id == first.id }
             if (promoted?.status == SignUpStatus.CONFIRMED) {
                 notifications.send(first.hiker.email.value, "promotion")
             }
@@ -139,7 +133,7 @@ class ContractUseCases(
     override fun cancelHike(query: CancelHikeQuery): CancellationRecord {
         val hike = hikes.viewHikeDetails(HikeEventId(query.hikeId))
         check(administrators.isAdmin(query.cancelledBy) ||
-            query.cancelledBy == hike.organizer.email.value) { "Annulation non autorisee" }
+            hikers.findByEmail(HikerEmail(query.cancelledBy))?.id == hike.organizer.hikerId) { "Annulation non autorisee" }
         require(query.reason.isNotBlank()) { "Motif obligatoire" }
         val recipients = hike.activeSignUps.map { it.hiker.email.value }
         val record = hikes.cancelHike(hike.id, ActorRef.user(EventEmail(query.cancelledBy)), query.reason)

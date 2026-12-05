@@ -13,5 +13,6 @@ interface HikeEventsFactory {
         capacity: HikeEventCapacity,
     ): HikeEvent
 
-    fun nextSignUpId(): SignUpId
+    fun createSignUp(hikeId: HikeEventId, hiker: HikerRef, requestedAt: SignUpTime,
+                     status: SignUpStatus): SignUp
 }

@@ -39,7 +39,7 @@ else listHikesMatchingSkillLevel(query)
  App -> Hikers: findByEmail(email)
  alt Randonneur trouvé
   Hikers --> App: Hiker
-  App -> Hikes: listHikesMatchingSkillLevel(email, skillLevel)
+  App -> Hikes: listHikesMatchingSkillLevel(skillLevel)
   Hikes -> Repo: findByStatus(OPEN)
   Repo --> Hikes: List<HikeEvent>
   loop Chaque randonnée ouverte

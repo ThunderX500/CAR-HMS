@@ -37,3 +37,7 @@ L'IA a corrigé la transmission de la date de randonnée au service météorolog
 ## Mise à jour UML
 
 Voir [l'index des diagrammes et la déclaration complémentaire](uml-index.md). Les diagrammes ont été corrigés avec l'assistance de ChatGPT selon l'autorisation rapportée par l'étudiant; les sources Kotlin n'ont pas été modifiées pendant cette étape.
+
+## Révision de conformité du modèle et des réalisations
+
+Références HikerId, création de SignUp par fabrique, agrégat Invitation et événement InvitationConsumed, cohérence des enregistrements d'audit, multiplicités et diagrammes de réalisation révisés avec assistance IA. Deux tests de régression ont été ajoutés; les 19 contrats sont conservés. [Exécution GitHub Actions](https://github.com/ThunderX500/CAR-HMS/actions/runs/47493050606) : 77 tests, 0 échec, 0 erreur, 0 ignoré; 29 diagrammes SVG validés. Révision vérifiée : `74f6dd866900f9c958af7f7e816dcf6842b45b79`. Le workflow temporaire a été retiré; le workflow de vérification manuel demeure. Aucun bonus TDD revendiqué.
