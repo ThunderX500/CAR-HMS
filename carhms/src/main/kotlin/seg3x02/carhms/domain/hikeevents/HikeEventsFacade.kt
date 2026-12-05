@@ -1,6 +1,7 @@
 package seg3x02.carhms.domain.hikeevents
 
 import seg3x02.carhms.domain.trails.TrailSnapshot
+import seg3x02.carhms.domain.hikers.HikerId
 import seg3x02.carhms.domain.DomainEventEmitter
 import seg3x02.carhms.domain.DomainStateChange
 import java.time.Clock
@@ -80,7 +81,6 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
     fun getOccupancy(hikeId: HikeEventId): Occupancy = requireHike(hikeId).occupancy
 
     fun listHikesMatchingSkillLevel(
-        hiker: EmailAddress,
         skillLevel: Difficulty,
     ): List<HikeEvent> = listOpenHikes().filter { it.isSuitableFor(skillLevel) }
 
@@ -91,28 +91,28 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
     ): SignUpId {
         val hikeEvent = requireHike(hikeId)
         val historySize = hikeEvent.statusHistory.size
-        val signUp = hikeEvent.register(factory.nextSignUpId(), hiker, requestedAt)
+        val signUp = hikeEvent.register(hiker, requestedAt, factory)
         repository.save(hikeEvent)
         emitSignUp(hikeEvent, signUp, null)
         emitStatus(hikeEvent, historySize)
         return signUp.id
     }
 
-    fun listHikerSignUps(hiker: EmailAddress): List<SignUp> =
-        repository.findByHiker(hiker)
-            .flatMap { it.signUpsOf(hiker) }
+    fun listHikerSignUps(hikerId: HikerId): List<SignUp> =
+        repository.findByHiker(hikerId)
+            .flatMap { it.signUpsOf(hikerId) }
             .filter { it.status.isActive }
             .sortedBy { it.requestedAt }
 
     fun cancelSignUp(
-        hiker: EmailAddress,
+        hikerId: HikerId,
         signUpId: SignUpId,
     ): SignUpStatus {
         val hikeEvent = repository.findBySignUpId(signUpId)
             ?: throw NoSuchElementException("Unknown sign-up: $signUpId")
         val historySize = hikeEvent.statusHistory.size
         val before = hikeEvent.activeSignUps.map { it to it.status }
-        val status = hikeEvent.cancelSignUp(hiker, signUpId, LocalDateTime.now(clock))
+        val status = hikeEvent.cancelSignUp(hikerId, signUpId, LocalDateTime.now(clock))
         repository.save(hikeEvent)
         before.forEach { (signUp, previous) -> emitSignUp(hikeEvent, signUp, previous) }
         emitStatus(hikeEvent, historySize)

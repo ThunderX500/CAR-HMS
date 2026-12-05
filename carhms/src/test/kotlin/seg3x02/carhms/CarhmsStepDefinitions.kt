@@ -46,6 +46,10 @@ import seg3x02.carhms.domain.hikers.HikerFacade
 import seg3x02.carhms.domain.hikers.StubHikerFactory
 import seg3x02.carhms.domain.hikers.HikerId
 import seg3x02.carhms.domain.hikers.HikerRepository
+import seg3x02.carhms.domain.hikers.Invitation
+import seg3x02.carhms.domain.hikers.InvitationCode
+import seg3x02.carhms.domain.hikers.InvitationId
+import seg3x02.carhms.domain.hikers.InvitationRepository
 import seg3x02.carhms.domain.hikers.HomeAddress
 import seg3x02.carhms.domain.hikers.LeaderCertification
 import seg3x02.carhms.domain.hikers.MembershipStatus
@@ -133,8 +137,8 @@ class InMemoryHikeEventRepository : HikeEventRepository {
 
     override fun findBySignUpId(signUpId: SignUpId): HikeEvent? = signUpIndex[signUpId.value]?.let { events[it] }
 
-    override fun findByHiker(hiker: EventEmail): List<HikeEvent> =
-        events.values.filter { it.signUpsOf(hiker).isNotEmpty() }
+    override fun findByHiker(hikerId: HikerId): List<HikeEvent> =
+        events.values.filter { it.signUpsOf(hikerId).isNotEmpty() }
 }
 
 class LogCapture(loggerName: String) {
@@ -170,22 +174,21 @@ class StubCcnTrailApi : CcnTrailApi {
     override fun getTrailByName(name: TrailName): Trail? = trails[name.normalized]
 }
 
-class InvitationLedger : InvitationService {
-
-    private val issued = LinkedHashMap<String, String>()
-    private val used = LinkedHashSet<String>()
+class InvitationLedger : InvitationRepository {
+    private val issued = LinkedHashMap<InvitationCode, Invitation>()
 
     fun issue(code: String, email: String) {
-        issued[code] = email
+        val typed = InvitationCode(code)
+        save(Invitation(InvitationId(java.util.UUID.randomUUID().toString()), typed, HikerEmail(email)))
     }
 
-    override fun isUsable(code: String, email: String): Boolean = issued[code] == email && code !in used
-
-    override fun markUsed(code: String) {
-        used.add(code)
-    }
-
-    fun isUsed(code: String): Boolean = code in used
+    override fun findByCode(code: InvitationCode): Invitation? = issued[code]
+    override fun save(invitation: Invitation) { issued[invitation.code] = invitation }
+    fun isUsable(code: String, email: String): Boolean =
+        findByCode(InvitationCode(code))?.isUsableFor(HikerEmail(email)) == true
+    fun markUsed(code: String) { save(requireNotNull(findByCode(InvitationCode(code))).consume()) }
+    fun isUsed(code: String): Boolean = findByCode(InvitationCode(code))?.used == true
+    fun idOf(code: String): String = requireNotNull(findByCode(InvitationCode(code))).id.value
 }
 
 class RecordingNotifier : NotificationService {
@@ -336,14 +339,14 @@ class CarhmsStepDefinitions {
         hikeEventRepository = InMemoryHikeEventRepository()
         trailApi = StubCcnTrailApi()
         eventEmitter = RecordingDomainEventEmitter()
-        hikerFacade = HikerFacade(StubHikerFactory(), hikerRepository, clock, eventEmitter)
+        invitations = InvitationLedger()
+        hikerFacade = HikerFacade(StubHikerFactory(), hikerRepository, clock, eventEmitter, invitations)
         hikeEventsFacade = HikeEventsFacade(StubHikeEventsFactory(clock), hikeEventRepository, clock, eventEmitter)
         trailService = TrailApplicationService(trailApi)
-        invitations = InvitationLedger()
         notifier = RecordingNotifier()
         weather = StubWeatherService()
         commands = ContractUseCases(hikerFacade, hikeEventsFacade,
-            trailService, invitations, AdministratorService { isAdmin(it) }, notifier, weather, clock)
+            trailService, AdministratorService { isAdmin(it) }, notifier, weather, clock)
         fillerCount = 0
         lastResult = Result.success(null)
         commandEvents = emptyList()
@@ -629,6 +632,7 @@ class CarhmsStepDefinitions {
     @Then("le code d'invitation devient utilise")
     fun invitationBecomesUsed() {
         assertTrue(invitations.isUsed(invitationCode))
+        assertChange("InvitationConsumed", invitations.idOf(invitationCode), newState = "used")
     }
 
     @Then("le randonneur peut s'inscrire a des randonnees")
@@ -810,7 +814,7 @@ class CarhmsStepDefinitions {
 
     @Then("aucune inscription n'est creee")
     fun noSignUpIsCreated() {
-        assertTrue(currentHike().signUpsOf(EventEmail(actorEmail)).isEmpty())
+        assertTrue(currentHike().signUpsOf(requireNotNull(hikerRepository.findByEmail(HikerEmail(actorEmail))).id).isEmpty())
     }
 
     @Given("un randonneur a une inscription confirmee a cette randonnee")
@@ -921,7 +925,7 @@ class CarhmsStepDefinitions {
         val waitlisted = addSignUp(fullHike, actorEmail, LocalDateTime.now(clock).plusHours(1))
         val cancelledHike = seedHike(DEFAULT_TRAIL, capacity = 3, confirmed = 0)
         val cancelled = addSignUp(cancelledHike, actorEmail, LocalDateTime.now(clock).plusHours(2))
-        hikeEventsFacade.cancelSignUp(EventEmail(actorEmail), cancelled)
+        hikeEventsFacade.cancelSignUp(requireNotNull(hikerRepository.findByEmail(HikerEmail(actorEmail))).id, cancelled)
         cancelledSignUpId = cancelled
         expectedActiveSignUpIds = setOf(confirmed.value, waitlisted.value)
     }
@@ -2080,7 +2084,7 @@ class CarhmsStepDefinitions {
         val snapshot = trailService.snapshotForHikeOn(trailName, date)
             ?: error("Sentier indisponible pour le seed: $trailName")
         val hikeId = hikeEventsFacade.createHike(
-            organizer = OrganizerRef(EventEmail(ORGANIZER_EMAIL), "Organisateur du club"),
+            organizer = OrganizerRef(registerHikerIfAbsent(ORGANIZER_EMAIL, HikerDifficulty.VERY_DIFFICULT), EventEmail(ORGANIZER_EMAIL), "Organisateur du club"),
             title = HikeTitle("Randonnee $trailName"),
             description = "Randonnee guidee sur le sentier $trailName",
             trail = snapshot,
@@ -2098,7 +2102,7 @@ class CarhmsStepDefinitions {
     private fun addSignUp(hikeId: HikeEventId, email: String, requestedAt: LocalDateTime): SignUpId {
         val hikerId = registerHikerIfAbsent(email, HikerDifficulty.VERY_DIFFICULT)
         val signUpId = hikeEventsFacade.signUpForHike(
-            HikerRef(EventEmail(email), hikerRepository.findById(hikerId)!!.name.fullName),
+            HikerRef(hikerId, EventEmail(email), hikerRepository.findById(hikerId)!!.name.fullName),
             hikeId,
             SignUpTime(requestedAt),
         )
@@ -2107,6 +2111,7 @@ class CarhmsStepDefinitions {
     }
 
     private fun registerHiker(email: String, skillLevel: HikerDifficulty): HikerId {
+        invitations.issue("INV-$email", email)
         val dateOfBirth = DateOfBirth(clock.today().minusYears(30))
         return hikerFacade.registerHiker(
             invitationCode = "INV-$email",
@@ -2162,7 +2167,7 @@ class CarhmsStepDefinitions {
     private fun signUpOf(signUpId: SignUpId): SignUp {
         val (hikeId, email) = signUpOwners.getValue(signUpId.value)
         return hikeEventRepository.findById(hikeId)!!
-            .signUpsOf(EventEmail(email))
+            .signUpsOf(requireNotNull(hikerRepository.findByEmail(HikerEmail(email))).id)
             .first { it.id == signUpId }
     }
 

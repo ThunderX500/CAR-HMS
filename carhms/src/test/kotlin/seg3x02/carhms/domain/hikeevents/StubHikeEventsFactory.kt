@@ -31,5 +31,7 @@ class StubHikeEventsFactory(private val clock: Clock = Clock.systemDefaultZone()
         ),
     )
 
-    override fun nextSignUpId(): SignUpId = SignUpId(UUID.randomUUID().toString())
+    override fun createSignUp(hikeId: HikeEventId, hiker: HikerRef, requestedAt: SignUpTime,
+                              status: SignUpStatus): SignUp =
+        SignUp(SignUpId(UUID.randomUUID().toString()), hikeId, hiker, requestedAt, status)
 }

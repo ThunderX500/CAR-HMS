@@ -5,12 +5,15 @@ hide footbox
 autonumber
 actor "Randonneur" as User
 participant "ContractUseCases" as App
+participant "HikerFacade" as Hikers
 participant "HikeEventsFacade" as Hikes
 participant "NotificationService" as Notify
 
 alt Consulter ses inscriptions
  User -> App: listHikerSignUps(query)
- App -> Hikes: listHikerSignUps(email)
+ App -> Hikers: findByEmail(email)
+ Hikers --> App: Hiker (sinon erreur)
+ App -> Hikes: listHikerSignUps(hikerId)
  Hikes --> App: inscriptions actives
  App --> User: liste
 else Annuler
@@ -18,7 +21,9 @@ else Annuler
  App -> Hikes: findBySignUpId(id)
  Hikes --> App: HikeEvent ou null
  alt Inscription trouvée
-  App -> Hikes: cancelSignUp(email, id)
+  App -> Hikers: findByEmail(email)
+  Hikers --> App: Hiker (sinon erreur)
+  App -> Hikes: cancelSignUp(hikerId, id)
   alt Annulation acceptée
    Hikes --> App: CANCELLED
    opt Premier en attente promu

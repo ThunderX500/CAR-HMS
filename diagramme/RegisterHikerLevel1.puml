@@ -5,24 +5,19 @@ hide footbox
 autonumber
 actor "Visiteur membre" as User
 participant "ContractUseCases" as App
-participant "InvitationService" as Invite
 participant "HikerFacade" as Hikers
-
 User -> App: registerHiker(query)
-App -> Invite: isUsable(code, email)
-Invite --> App: Boolean
-alt Code valide, décharge acceptée et données valides
+alt Décharge acceptée et données valides
  App -> App: construire objets-valeurs et WaiverAcceptance
  App -> Hikers: registerHiker(code, email, informations, waiver)
- alt Courriel libre
-  Hikers --> App: HikerId (adhésion ACTIVE)
-  App -> Invite: markUsed(code)
+ alt Invitation utilisable et courriel libre
+  Hikers --> App: HikerId (adhésion ACTIVE, invitation consommée)
   App --> User: HikerId
- else Courriel déjà enregistré
+ else Code inconnu, utilisé, autre courriel ou courriel déjà enregistré
   Hikers --> App: IllegalArgumentException
   App --> User: erreur
  end
-else Code invalide, décharge refusée, tuteur absent ou données invalides
+else Décharge refusée, tuteur absent ou données invalides
  App --> User: erreur; code non consommé
 end
 @enduml

@@ -8,7 +8,8 @@ import java.time.LocalDateTime
 class HikerFacade(private val factory: HikerFactory,
                   private val repository: HikerRepository,
                   private val clock: Clock,
-                  private val events: DomainEventEmitter) {
+                  private val events: DomainEventEmitter,
+                  private val invitations: InvitationRepository) {
 
     fun registerHiker(
         invitationCode: String,
@@ -21,7 +22,8 @@ class HikerFacade(private val factory: HikerFactory,
         skillLevel: Difficulty,
         waiver: WaiverAcceptance,
     ): HikerId {
-        require(invitationCode.isNotBlank()) { "An invitation code is mandatory" }
+        val invitation = invitations.findByCode(InvitationCode(invitationCode))
+        require(invitation != null && invitation.isUsableFor(email)) { "Code d'invitation inutilisable" }
         require(repository.findByEmail(email) == null) {
             "A hiker is already registered with $email"
         }
@@ -35,8 +37,14 @@ class HikerFacade(private val factory: HikerFactory,
             skillLevel,
             waiver,
         )
+        // The two in-memory repositories are saved before publishing either event.
+        // Production persistence will need a transaction spanning both writes.
+        val consumed = invitation.consume()
         repository.save(hiker)
+        invitations.save(consumed)
         emit(hiker.id, "HikerRegistered", null, hiker.membershipStatus.label)
+        events.emit(DomainStateChange(consumed.id.value, "InvitationConsumed", LocalDateTime.now(clock),
+            previousState = "available", newState = "used"))
         return hiker.id
     }
 
@@ -69,6 +77,7 @@ class HikerFacade(private val factory: HikerFactory,
         updatedBy: EmailAddress,
     ): Hiker {
         val hiker = requireHiker(hikerId)
+        if (hiker.membershipStatus == membershipStatus) return hiker
         val change = hiker.changeMembershipStatus(membershipStatus, updatedBy, LocalDateTime.now(clock))
         repository.save(hiker)
         if (change.from != change.to) emit(hiker.id, "MembershipStatusChanged", change.from.label, change.to.label)
@@ -82,6 +91,10 @@ class HikerFacade(private val factory: HikerFactory,
     ): Hiker {
         val hiker = requireHiker(hikerId)
         val before = hiker.certification
+        if (before == certification) {
+            require(certification.isValidOn(LocalDateTime.now(clock).toLocalDate())) { "Invalid certification" }
+            return hiker
+        }
         hiker.registerCertification(certification, registeredBy, LocalDateTime.now(clock))
         repository.save(hiker)
         if (before != certification) emit(hiker.id, "LeaderCertificationRegistered")

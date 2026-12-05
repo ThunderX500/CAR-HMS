@@ -7,19 +7,20 @@ xterne; un rappel reste possible sans données météo.
 |---|---|
 | Agrégat HikeEvent | Racine HikeEvent, entité SignUp, contrôle conjoint du cycle de vie, de la capacité, de l’historique et de la liste d’attente. |
 | Agrégat Hiker | Racine Hiker, informations personnelles, décharge, adhésion et certification. |
-| Identifiants et instantané | HikeEventId, SignUpId et HikerId typés; références de randonneur par courriel et nom affiché; TrailSnapshot immuable. |
+| Agrégat Invitation | Identité InvitationId distincte du code secret; courriel et état de consommation; InvitationRepository assure le stockage. L’émission initiale du code est hors périmètre. |
+| Identifiants et instantané | HikeEventId, SignUpId et HikerId typés; références interagrégats par HikerId; courriel et nom affiché conservés comme instantanés de contact et d’affichage; TrailSnapshot immuable. |
 | Catalogue CCN | Trail identifié par le nom dans un catalogue externe en lecture seule; aucune persistance locale des données CCN. |
 | Façades et services | HikerFacade, HikeEventsFacade et TrailApplicationService; services externes sous forme d’interfaces. |
-| Fabriques et dépôts | Interfaces de domaine et stubs en mémoire pour les contrats. |
+| Fabriques et dépôts | Interfaces de domaine et stubs en mémoire; HikeEventsFactory crée HikeEvent et SignUp. La racine HikeEvent valide les invariants et détermine le statut avant de déléguer la création de SignUp. |
 | Temps et transitions | Clock injecté; date limite au plus deux semaines avant la randonnée, sans dépasser la date de la randonnée; fermeture automatique par ActorRef.process. |
 | Inscription et priorité | Capacité positive, une inscription active par randonneur et par randonnée, attente chronologique, promotion du premier après libération d’une place confirmée. |
-| Événements | DomainEventEmitter reçoit DomainStateChange après sauvegarde; création et changements d’état effectifs des randonnées, inscriptions, profils, adhésions et certifications. |
+| Événements | DomainEventEmitter reçoit DomainStateChange après sauvegarde; création et changements d’état effectifs des randonnées, inscriptions, profils, adhésions, certifications et invitations. Les commandes sans changement n’ajoutent pas d’enregistrement d’audit. Le code secret d’invitation n’est pas publié dans les événements. |
 | Autorisations | Propriétaire ou administrateur pour les informations personnelles; administration pour adhésion et certification. Les commandes refusées ne produisent pas de changement métier. |
 | Rappels | La veille, inscrits confirmés seulement; pluie ou neige ajoutent un avertissement. Prévision demandée pour le jour de la randonnée. |
 
 ### 2.3 Périmètre et limites de l’implémentation
 
-Les références aux randonneurs dans l’agrégat HikeEvent sont représentées par le courriel et le nom affiché, sans association directe à une entité d’un autre agrégat. Les sous-domaines génériques et le catalogue externe ne possèdent pas d’agrégat persistant local. Le planificateur, l’authentification et la persistance de production sont hors du périmètre de l’implémentation vérifiée à ce stade. La consommation d’invitation utilise un port externe, sans événement de domaine local dédié.
+Les références aux randonneurs et organisateurs dans HikeEvent utilisent HikerId, sans association directe à une entité d’un autre agrégat. Les instantanés de courriel et de nom servent aux notifications et à l’affichage. Les sous-domaines génériques et le catalogue externe ne possèdent pas d’agrégat persistant local. Le planificateur, l’authentification et la persistance de production sont hors du périmètre de l’implémentation vérifiée à ce stade. La consommation d’invitation est un changement du domaine Hikers et produit InvitationConsumed après les sauvegardes. Les dépôts de test sont en mémoire; une transaction de persistance et une stratégie de livraison fiable des événements et des notifications relèvent de l’intégration de production.
 
 ## 3. Modèle du domaine
 
@@ -239,14 +240,15 @@ Le niveau 1 décrit la coordination de la commande par les façades; le niveau 2
 
 ## 5. Vérification de l’implémentation
 
-- 75 tests exécutés, 0 échec, 0 ignoré, 19 fichiers de contrats Cucumber.
+- Vérification historique : 75 tests exécutés, 0 échec, 0 ignoré, 19 fichiers de contrats Cucumber.
+- Résultats de la révision de conformité : 77 tests exécutés, 0 échec, 0 erreur, 0 ignoré (exécution locale avec `gradlew clean test`).
 - 9 interfaces de commandes principales et 15 opérations, plus 3 opérations du catalogue.
-- 29 fichiers PlantUML validés, 29 SVG générés.
+- Révision de conformité : 29 fichiers PlantUML rendus, 29 SVG valides générés à partir des sources révisées.
 - Depuis carhms : `./gradlew test` (Windows : `gradlew.bat test`).
 - [Exécution Gradle réussie](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528) · [Rapport de tests](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528/artifacts/15915922442).
 - [Validation du rendu UML](https://github.com/ThunderX500/CAR-HMS/actions/runs/47483334512).
 
-Les sources Kotlin n’ont pas changé lors de la révision UML. Le workflow Gradle a été créé après le début de l’implémentation; aucun bonus TDD n’est revendiqué.
+Le code Kotlin et les diagrammes ont été alignés lors de la révision de conformité; les vérifications antérieures restent des preuves historiques de la version précédente. Le workflow Gradle a été créé après le début de l’implémentation; aucun bonus TDD n’est revendiqué.
 
 ## 6. Déclaration d’utilisation de l’IA générative
 
@@ -257,6 +259,8 @@ Pour le code : transposition des comportements des contrats vers les commandes K
 Pour le modèle et les réalisations : les consignes initiales interdisent l’IA générative pour la conception. Un membre du groupe a rapporté une autorisation ultérieure par courriel. Sous cette autorisation rapportée, ChatGPT a comparé les diagrammes existants au code, révisé les réalisations, complété les diagrammes manquants et aidé à la rédaction du rapport.
 
 Vérification : examen statique du code et des contrats, compilation et tests Gradle, validation PlantUML et rendu SVG. La validation syntaxique et les tests exécutables constituent des vérifications techniques distinctes de l’évaluation sémantique du modèle.
+
+La révision supplémentaire assistée par ChatGPT (GPT-6.2) porte sur les références par identifiant, la création des inscriptions par fabrique, la modélisation et la consommation des invitations, les événements correspondants et la cohérence des multiplicités et réalisations UML.
 
 ## 7. Références
 

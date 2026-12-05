@@ -5,40 +5,46 @@ hide footbox
 autonumber
 actor "Visiteur membre" as User
 participant "ContractUseCases" as App
-participant "InvitationService" as Invite
 participant "HikerFacade" as Hikers
-database "HikerRepository\n(interface)" as Repo
-participant "HikerFactory\n(interface)" as Factory
+database "InvitationRepository" as InvRepo
+participant "Invitation" as Invite
+database "HikerRepository" as Repo
+participant "HikerFactory" as Factory
 participant "DomainEventEmitter" as Events
-
 User -> App: registerHiker(query)
-App -> Invite: isUsable(code, email)
-Invite --> App: Boolean
-alt Code utilisable
- App -> App: require(waiverAccepted)
- App -> App: WaiverAcceptance.accept(dob, date, guardian)
- alt Décharge et objets-valeurs valides
-  App -> Hikers: registerHiker(code, email, informations, waiver)
-  Hikers -> Hikers: require(code non vide)
+App -> App: vérifier décharge et construire objets-valeurs
+alt Décharge et données valides
+ App -> Hikers: registerHiker(code, email, informations, waiver)
+ Hikers -> InvRepo: findByCode(InvitationCode)
+ InvRepo --> Hikers: Invitation ou null
+ opt Invitation trouvée
+  Hikers -> Invite: isUsableFor(email)
+  Invite --> Hikers: Boolean
+ end
+ alt Invitation utilisable
   Hikers -> Repo: findByEmail(email)
   alt Email libre
    Repo --> Hikers: null
    Hikers -> Factory: createHiker(email, informations, waiver)
    Factory --> Hikers: Hiker (ACTIVE)
+   Hikers -> Invite: consume()
+   Invite --> Hikers: Invitation (used=true)
    Hikers -> Repo: save(hiker)
-   Hikers -> Events: emit(HikerRegistered, id, ACTIVE)
+   Hikers -> InvRepo: save(invitation)
+   Hikers -> Events: emit(HikerRegistered, hikerId, ACTIVE)
+   Hikers -> Events: emit(InvitationConsumed, invitationId, available, used)
    Hikers --> App: HikerId
-   App -> Invite: markUsed(code)
    App --> User: HikerId
   else Email déjà utilisé
    Repo --> Hikers: Hiker
    Hikers --> App: IllegalArgumentException
    App --> User: erreur
   end
- else Informations invalides ou tuteur requis
+ else Invitation inconnue, utilisée ou autre courriel
+  Hikers --> App: IllegalArgumentException
   App --> User: erreur
  end
-else Invitation inconnue, utilisée ou autre courriel
+else Informations invalides ou tuteur requis
  App --> User: erreur
 end
 @enduml

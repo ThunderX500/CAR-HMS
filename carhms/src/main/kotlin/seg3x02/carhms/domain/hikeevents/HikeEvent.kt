@@ -1,6 +1,7 @@
 package seg3x02.carhms.domain.hikeevents
 
 import seg3x02.carhms.domain.trails.TrailSnapshot
+import seg3x02.carhms.domain.hikers.HikerId
 import java.time.LocalDateTime
 
 class HikeEvent(
@@ -19,6 +20,7 @@ class HikeEvent(
     private var cancellation: CancellationRecord? = null
 
     init {
+        require(description.isNotBlank()) { "Description is mandatory" }
         require(creation.isCreation) { "A hike event must start with a creation record" }
         require(signUpWindow.hikeDate == schedule.date) {
             "Sign-up window must refer to the hike date"
@@ -48,7 +50,7 @@ class HikeEvent(
     val waitlist: List<SignUp>
         get() = signUps.filter { it.status == SignUpStatus.WAITLISTED }.sortedBy { it.requestedAt }
 
-    fun signUpsOf(hiker: EmailAddress): List<SignUp> = signUps.filter { it.hiker.email == hiker }
+    fun signUpsOf(hikerId: HikerId): List<SignUp> = signUps.filter { it.hiker.hikerId == hikerId }
 
     fun waitlistPositionOf(signUpId: SignUpId): WaitlistPosition? =
         waitlist.indexOfFirst { it.id == signUpId }
@@ -58,30 +60,29 @@ class HikeEvent(
     fun isSuitableFor(skillLevel: Difficulty): Boolean =
         trail.difficulty.rank <= skillLevel.rank + MAX_DIFFICULTY_STRETCH
 
-    fun register(signUpId: SignUpId, hiker: HikerRef, requestedAt: SignUpTime): SignUp {
+    fun register(hiker: HikerRef, requestedAt: SignUpTime, factory: HikeEventsFactory): SignUp {
         check(status.acceptsSignUps) {
             "A hike with status ${status.label} does not accept sign-ups"
         }
         check(!signUpWindow.hasPassed(requestedAt.value.toLocalDate())) {
             "The sign-up deadline of ${signUpWindow.deadline} has passed"
         }
-        require(signUpsOf(hiker.email).none { it.status.isActive }) {
+        require(signUpsOf(hiker.hikerId).none { it.status.isActive }) {
             "${hiker.email} already has an active sign-up for this hike"
         }
-        val signUp = SignUp(
-            id = signUpId,
-            hikeId = id,
-            hiker = hiker,
-            requestedAt = requestedAt,
-            status = if (occupancy.hasFreePlaces) SignUpStatus.CONFIRMED else SignUpStatus.WAITLISTED,
-        )
+        val initialStatus = if (occupancy.hasFreePlaces) SignUpStatus.CONFIRMED else SignUpStatus.WAITLISTED
+        // The aggregate chooses the status; the factory creates the entity after all guards pass.
+        val signUp = factory.createSignUp(id, hiker, requestedAt, initialStatus)
+        require(signUp.hikeId == id && signUp.hiker == hiker &&
+            signUp.requestedAt == requestedAt && signUp.status == initialStatus) { "Invalid sign-up from factory" }
+        require(signUps.none { it.id == signUp.id }) { "Duplicate sign-up identifier" }
         signUps.add(signUp)
         syncStatusWithOccupancy(ActorRef.user(hiker.email), requestedAt.value)
         return signUp
     }
 
     fun cancelSignUp(
-        hiker: EmailAddress,
+        hikerId: HikerId,
         signUpId: SignUpId,
         occurredAt: LocalDateTime,
     ): SignUpStatus {
@@ -93,15 +94,15 @@ class HikeEvent(
         }
         val signUp = signUps.firstOrNull { it.id == signUpId }
             ?: throw NoSuchElementException("Unknown sign-up for this hike: $signUpId")
-        require(signUp.hiker.email == hiker) {
-            "Sign-up $signUpId does not belong to $hiker"
+        require(signUp.hiker.hikerId == hikerId) {
+            "Sign-up $signUpId does not belong to $hikerId"
         }
         val freesAConfirmedPlace = signUp.status == SignUpStatus.CONFIRMED
         signUp.changeStatus(SignUpStatus.CANCELLED)
         if (freesAConfirmedPlace) {
             promoteFirstWaitlisted()
         }
-        syncStatusWithOccupancy(ActorRef.user(hiker), occurredAt)
+        syncStatusWithOccupancy(ActorRef.user(signUp.hiker.email), occurredAt)
         return signUp.status
     }
 

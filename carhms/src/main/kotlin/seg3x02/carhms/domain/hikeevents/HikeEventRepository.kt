@@ -1,5 +1,7 @@
 package seg3x02.carhms.domain.hikeevents
 
+import seg3x02.carhms.domain.hikers.HikerId
+
 interface HikeEventRepository {
 
     fun save(hikeEvent: HikeEvent)
@@ -10,5 +12,5 @@ interface HikeEventRepository {
 
     fun findBySignUpId(signUpId: SignUpId): HikeEvent?
 
-    fun findByHiker(hiker: EmailAddress): List<HikeEvent>
+    fun findByHiker(hikerId: HikerId): List<HikeEvent>
 }

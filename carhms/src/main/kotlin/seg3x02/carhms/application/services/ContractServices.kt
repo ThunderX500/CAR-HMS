@@ -4,11 +4,6 @@ import seg3x02.carhms.domain.trails.TrailheadLocation
 import java.time.LocalDate
 
 // Ports extracted from the existing Cucumber test doubles.
-interface InvitationService {
-    fun isUsable(code: String, email: String): Boolean
-    fun markUsed(code: String)
-}
-
 fun interface AdministratorService {
     fun isAdmin(email: String): Boolean
 }

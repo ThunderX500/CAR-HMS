@@ -1,5 +1,6 @@
 package seg3x02.carhms.domain.hikeevents
 
+import seg3x02.carhms.domain.hikers.HikerId
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -36,13 +37,13 @@ value class EmailAddress(val value: String) {
     }
 }
 
-data class HikerRef(val email: EmailAddress, val displayName: String) {
+data class HikerRef(val hikerId: HikerId, val email: EmailAddress, val displayName: String) {
     init {
         require(displayName.isNotBlank()) { "Hiker display name cannot be blank" }
     }
 }
 
-data class OrganizerRef(val email: EmailAddress, val displayName: String) {
+data class OrganizerRef(val hikerId: HikerId, val email: EmailAddress, val displayName: String) {
     init {
         require(displayName.isNotBlank()) { "Organizer display name cannot be blank" }
     }
