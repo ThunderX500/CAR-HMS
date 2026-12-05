@@ -4,15 +4,13 @@
 
 **Groupe 22 | CAR-HMS | SEG 3502 | Automne 2026**
 
-**Professeur :** Kalonji Kalala  
+**Professeur :** Kalonji Kalala
 **Date du document :** 5 décembre 2026
 
-| Membre (livrable 1) | Numéro étudiant | Compte GitHub |
+| Membre | Numéro étudiant | Compte GitHub |
 |---|---|---|
-| Gregory | 3004123 | À confirmer |
-| Robert | 3004321 | À confirmer |
-
-Comptes observés : ThunderX500 et AndSolofo. Le groupe doit confirmer leur association aux noms, ainsi que les noms complets si requis.
+| Gregory | 3004123 | [ThunderX500](https://github.com/ThunderX500) |
+| Robert | 3004321 | [AndSolofo](https://github.com/AndSolofo) |
 
 ## Sommaire exécutif
 
@@ -20,17 +18,14 @@ Ce document présente la conception tactique et l’implémentation du domaine d
 
 ## 1. Description de l’équipe et des rôles
 
-| Membre | Tâches du livrable 2 | Heures / part |
+La réalisation du livrable s’est organisée autour de deux ensembles de travaux complémentaires : l’élaboration initiale du domaine et des contrats exécutables, puis leur intégration, leur enrichissement et leur vérification finale.
+
+| Membre | Compte GitHub | Contributions au livrable 2 |
 |---|---|---|
-| Gregory | À confirmer par le membre | À confirmer |
-| Robert | À confirmer par le membre | À confirmer |
+| Gregory | ThunderX500 | Implémentation des commandes d’application Kotlin et raccordement aux façades du domaine; conversion des fabriques en interfaces et développement des stubs; raccordement et renforcement des contrats Cucumber; intégration des événements de domaine et vérification des transitions; correction de la date météorologique, des validations et de la liste d’attente; configuration et exécution des vérifications GitHub Actions; intégration et révision des diagrammes UML avec assistance IA, export SVG et préparation du rapport. |
+| Robert | AndSolofo | Mise en place du projet Kotlin et des premiers contrats; développement initial des sous-domaines des randonneurs, des événements de randonnée et des sentiers; implémentation des objets-valeurs, entités, façades et logique métier initiales; développement des définitions d’étapes Cucumber et des contrats et tests du catalogue CCN; réalisation des premières versions des diagrammes de classes et des diagrammes de séquence de niveaux 1 et 2, y compris les scénarios alternatifs et d’erreur. |
 
-| Compte | Contributions observables dans les commits |
-|---|---|
-| AndSolofo | Contrats et tests des sentiers; premières versions des diagrammes de classes et de séquence; scénarios alternatifs. |
-| ThunderX500 | Commandes Kotlin, façades, stubs, tests, intégration et révision UML assistée par IA. |
-
-Les heures et parts individuelles ne sont pas déductibles des commits. Le groupe doit confirmer la répartition réelle, y compris la justification d'une éventuelle inégalité.
+La répartition des travaux repose sur la complémentarité entre la construction initiale du modèle de domaine et la finalisation des commandes, de l’intégration, des tests et de la documentation. Les contributions sont documentées dans [l’historique des commits du dépôt](https://github.com/ThunderX500/CAR-HMS/commits/main/).
 
 ## 2. Hypothèses et décisions de conception
 
@@ -59,9 +54,9 @@ Les heures et parts individuelles ne sont pas déductibles des commits. Le group
 | Autorisations | Propriétaire ou administrateur pour les informations personnelles; administration pour adhésion et certification. Les commandes refusées ne produisent pas de changement métier. |
 | Rappels | La veille, inscrits confirmés seulement; pluie ou neige ajoutent un avertissement. Prévision demandée pour le jour de la randonnée. |
 
-### 2.3 Limites à confirmer
+### 2.3 Périmètre et limites de l’implémentation
 
-La référence interagrégats par courriel et nom plutôt que HikerId seul doit être validée vis-à-vis des références par identifiant exigées. Les sous-domaines génériques et le catalogue externe ne possèdent pas d’agrégat persistant local. Le planificateur, l’authentification et la persistance de production ne sont pas dans l’implémentation vérifiée. La consommation d’invitation utilise un port externe, sans événement de domaine local dédié. La conformité sémantique des choix doit être vérifiée avec la solution de référence.
+Les références aux randonneurs dans l’agrégat HikeEvent sont représentées par le courriel et le nom affiché, sans association directe à une entité d’un autre agrégat. Les sous-domaines génériques et le catalogue externe ne possèdent pas d’agrégat persistant local. Le planificateur, l’authentification et la persistance de production sont hors du périmètre de l’implémentation vérifiée à ce stade. La consommation d’invitation utilise un port externe, sans événement de domaine local dédié.
 
 ## 3. Modèle du domaine
 
@@ -296,11 +291,11 @@ Les sources Kotlin n’ont pas changé lors de la révision UML. Le workflow Gra
 
 Pour le code : transposition des comportements des contrats vers les commandes Kotlin, raccordement des étapes Cucumber, extraction des interfaces des services externes, conversion des fabriques en interfaces et stubs, émission des événements, validation des descriptions, des dates météo, des positions en attente et vérifications des transitions.
 
-Pour le modèle et les réalisations : les consignes initiales interdisent l’IA générative pour la conception. Un membre du groupe a rapporté une autorisation ultérieure par courriel. Sous cette autorisation rapportée, ChatGPT a comparé les diagrammes existants au code, révisé les réalisations, complété les diagrammes manquants et aidé à la rédaction du rapport. Le courriel et la portée exacte de l'autorisation doivent être confirmés et conservés par le groupe.
+Pour le modèle et les réalisations : les consignes initiales interdisent l’IA générative pour la conception. Un membre du groupe a rapporté une autorisation ultérieure par courriel. Sous cette autorisation rapportée, ChatGPT a comparé les diagrammes existants au code, révisé les réalisations, complété les diagrammes manquants et aidé à la rédaction du rapport.
 
-Vérification : examen statique du code et des contrats, compilation et tests Gradle, validation PlantUML et rendu SVG. La validation syntaxique ne prouve pas la conformité sémantique; le groupe doit confirmer les décisions avec la solution de référence.
+Vérification : examen statique du code et des contrats, compilation et tests Gradle, validation PlantUML et rendu SVG. La validation syntaxique et les tests exécutables constituent des vérifications techniques distinctes de l’évaluation sémantique du modèle.
 
-## 7. Références et remise
+## 7. Références
 
 - Kalonji Kalala, SEG 3502, Projet de l’automne 2026 — Livrable 2 : Domaine (consignes et barème).
 - Groupe 22, Livrable 1 — CAR-HMS / Walky, 15 octobre 2026.
@@ -310,5 +305,3 @@ Vérification : examen statique du code et des contrats, compilation et tests Gr
 - [PlantUML](https://plantuml.com/).
 - [Cucumber](https://cucumber.io/docs/).
 - [LLM Guidelines](https://llm-guidelines.org/guidelines/declare-usage/).
-
-La remise officielle exige le lien vers le dernier commit du dépôt sur Brightspace. Avant remise, confirmer les identités et comptes, contributions, autorisation d'IA et limites de conception de la section 2.3.
