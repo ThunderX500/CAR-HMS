@@ -1,8 +1,6 @@
 name: Livrable 2 verification
 on:
   workflow_dispatch:
-  pull_request:
-    types: [opened]
 permissions:
   contents: read
 jobs:

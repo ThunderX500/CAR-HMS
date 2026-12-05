@@ -26,3 +26,10 @@ L'IA a également ajouté le mécanisme technique d'émission des changements d'
 ## Vérification finale du code
 
 L'IA a corrigé la transmission de la date de randonnée au service météorologique et ajouté la validation de la description. Les contrats vérifient désormais les émissions d'événements pour les transitions principales, l'absence d'événements lors des commandes refusées et la position annoncée dans le courriel de liste d'attente. Le workflow vérifie également le nombre de tests réellement exécutés. Aucun diagramme UML n'a été modifié.
+
+### Résultat final de vérification
+
+- [Exécution finale GitHub Actions](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528) : `BUILD SUCCESSFUL` en 44 secondes; 75 tests exécutés, 0 échec, 0 ignoré. Les 19 fichiers de contrats ont été conservés.
+- [Artefact du rapport de tests](https://github.com/ThunderX500/CAR-HMS/actions/runs/47480732528/artifacts/15915922442).
+- Révision vérifiée : `f0288542194197fdbad0e18ff27be724d9589a81`. La révision suivante ne modifie que la documentation et rétablit le déclenchement manuel du workflow.
+- Aucun bonus TDD n'est revendiqué. L'alignement des événements et des façades avec la conception UML finale reste à valider par l'équipe.
