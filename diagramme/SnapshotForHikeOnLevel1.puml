@@ -1,0 +1,16 @@
+@startuml 
+
+actor HikeOrganizer
+participant "CAR-HMS" as System
+participant "TrailApplicationService" as Service 
+
+HikeOrganizer -> System: sendQuery(query)
+
+System -> Service: snapshotForHikeOn(trailName,Date)
+
+Service--> System: return TrailSnapshot
+
+System --> HikeOrganizer: results
+
+
+@enduml

@@ -1,0 +1,11 @@
+@startuml 
+participant "HikeEventsFacade" as Facade
+participant "HikeEvetsFactory" as Factory
+participant "HikeEventsRepository" as Repository
+
+Facade -> Repository: findBySignupId(hiker, signupId)
+Repository --> Facade: return HikeEvent hike_event
+Facade -> Facade: hike_event.cancel_signup() returns SignUpStatus signup_status
+Facade -> Repository: save(hike_event)
+
+@enduml

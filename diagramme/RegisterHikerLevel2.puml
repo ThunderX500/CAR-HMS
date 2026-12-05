@@ -1,0 +1,13 @@
+@startuml
+participant "HikerFacade" as Facade
+participant "HikerFactory" as Factory
+participant "HikerRepository" as Repository
+
+Facade -> Facade: registerHiker(invitationCode, email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
+Facade -> Repository: findByEmail(email)
+Repository --> Facade: return Hiker? existing_hiker
+Facade -> Factory: createHiker(email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
+Factory --> Facade: return Hiker hiker
+Facade -> Repository: save(hiker)
+
+@enduml

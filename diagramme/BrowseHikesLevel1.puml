@@ -1,0 +1,23 @@
+@startuml
+actor Hiker
+participant "CAR-HMS" as System
+participant "HikeEventsFacade" as Facade
+
+Hiker -> System: sendQuery(query)
+
+alt hiker gives skill level
+    System -> Facade: listHikeMatchingSkillLevel(hiker, skillLevel)
+    Facade --> System: matchingHikes
+else hiker has not specified skill level
+    System -> Facade: listOpenHikes()
+    Facade --> System: openHikes
+else hiker searches for specific hike
+    System -> Facade: searchHikes(trailName, date, difficulty)
+    Facade --> System: matchingHikes
+else hiker has hikeId
+    System -> Facade: viewHikeDetails(hikeId)
+    Facade --> System: hikeDetails
+end
+
+System --> Hiker: results
+@enduml

@@ -1,0 +1,14 @@
+@startuml 
+
+participant "TrailApplicationService" as Service 
+participant "CcnApi" as API 
+
+Service -> Service :getAllTrailsByName(name)
+
+Service -> API: getAllTrailsByName(name)
+
+API--> Service: return List<Trail> trail
+
+
+
+@enduml

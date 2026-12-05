@@ -1,0 +1,16 @@
+@startuml 
+actor HikeOrganizer
+participant "CAR-HMS" as System
+participant "TrailApplicationService" as Service 
+
+HikeOrganizer -> System: sendQuery(query)
+
+System -> Service: getAllTrails()
+
+Service--> System: return List<TrailDTO> t_dto
+
+System --> HikeOrganizer: results
+
+
+
+@enduml 
