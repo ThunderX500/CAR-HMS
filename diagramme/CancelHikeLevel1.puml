@@ -5,8 +5,20 @@ participant "HikeEventsFacade" as Facade
 
 HikeOrganizer -> System: sendQuery(query)
 System -> Facade: cancelHike(hikeId, cancelledBy, reason)
-Facade --> System: return CancellationRecord crecord
-System --> HikeOrganizer: results
+
+alt hike exists, can be cancelled and reason is non-blank
+    Facade --> System: return CancellationRecord crecord
+    System --> HikeOrganizer: results
+else hike not found
+    Facade --> System: throws NoSuchElementException("Unknown hike event")
+    System --> HikeOrganizer: error
+else hike already cancelled or already started
+    Facade --> System: throws IllegalStateException
+    System --> HikeOrganizer: error
+else cancellation reason is blank
+    Facade --> System: throws IllegalArgumentException("Cancellation reason is mandatory")
+    System --> HikeOrganizer: error
+end
 
 note across
   We assume only hike organizers can cancel a Hike.

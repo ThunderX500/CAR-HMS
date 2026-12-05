@@ -1,16 +1,19 @@
-@startuml 
+@startuml
 actor HikeOrganizer
 participant "CAR-HMS" as System
-participant "TrailApplicationService" as Service 
+participant "TrailApplicationService" as Service
 
 HikeOrganizer -> System: sendQuery(query)
 
 System -> Service: getAllTrails()
 
-Service--> System: return List<TrailDTO> t_dto
+alt catalogue has trails
+    Service --> System: return List<TrailDTO> t_dto
+else catalogue is empty
+    Service -> Service: log warning "The CCN catalogue returned no trails"
+    Service --> System: return empty List<TrailDTO>
+end
 
 System --> HikeOrganizer: results
 
-
-
-@enduml 
+@enduml

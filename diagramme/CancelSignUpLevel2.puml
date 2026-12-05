@@ -1,11 +1,23 @@
-@startuml 
+@startuml
 participant "HikeEventsFacade" as Facade
 participant "HikeEvetsFactory" as Factory
 participant "HikeEventsRepository" as Repository
 
 Facade -> Repository: findBySignupId(hiker, signupId)
-Repository --> Facade: return HikeEvent hike_event
-Facade -> Facade: hike_event.cancel_signup() returns SignUpStatus signup_status
-Facade -> Repository: save(hike_event)
+
+alt sign-up found
+    Repository --> Facade: return HikeEvent hike_event
+    Facade -> Facade: hike_event.cancel_signup()
+    alt hike accepts cancellations, deadline not passed and sign-up belongs to this hiker
+        Facade -> Facade: returns SignUpStatus signup_status (promotes first waitlisted sign-up if a confirmed place was freed)
+        Facade -> Repository: save(hike_event)
+    else hike status does not accept cancellations or deadline has passed
+        Facade -> Facade: throws IllegalStateException
+    else sign-up does not belong to this hiker
+        Facade -> Facade: throws IllegalArgumentException("Sign-up does not belong to hiker")
+    end
+else sign-up not found
+    Repository --> Facade: throws NoSuchElementException("Unknown sign-up")
+end
 
 @enduml

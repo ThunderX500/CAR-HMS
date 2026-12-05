@@ -5,7 +5,12 @@ participant "HikeEventsRepository" as Repository
 
 Facade -> Facade: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
 Facade -> Factory: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
-Factory --> Facade: return HikeEvent hike_event
-Facade -> Repository: save(hike_event)
+
+alt hike data is valid
+    Factory --> Facade: return HikeEvent hike_event
+    Facade -> Repository: save(hike_event)
+else hike data is invalid (blank title, non-positive capacity, sign-up window not matching the hike date, etc.)
+    Factory --> Facade: throws IllegalArgumentException
+end
 
 @enduml

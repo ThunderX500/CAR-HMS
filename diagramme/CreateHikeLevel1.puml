@@ -5,8 +5,14 @@ participant "HikeEventsFacade" as Facade
 
 HikeOrganizer -> System: sendQuery(query)
 System -> Facade: createHike(organizer, title, description, trail, schedule, signUpWindow, capacity)
-Facade --> System: return HikeEventId hike_id
-System --> HikeOrganizer: results
+
+alt hike data is valid
+    Facade --> System: return HikeEventId hike_id
+    System --> HikeOrganizer: results
+else hike data is invalid (blank title, non-positive capacity, sign-up window not matching the hike date, etc.)
+    Facade --> System: throws IllegalArgumentException
+    System --> HikeOrganizer: error
+end
 
 note across
   We assume only hike organizers can create a Hike.

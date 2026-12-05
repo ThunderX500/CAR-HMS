@@ -1,18 +1,25 @@
-@startuml 
+@startuml
 actor HikeOrganizer
 participant "CAR-HMS" as System
 participant "HikeEventsFacade" as Facade
 
 HikeOrganizer -> System: sendQuery(query)
 
-System-> Facade: closeHike(hikeId, closedBy)
+System -> Facade: closeHike(hikeId, closedBy)
 
-Facade --> System: return StatusChangeRecord change_record
-
-System--> HikeOrganizer: result
+alt hike exists and can be closed
+    Facade --> System: return StatusChangeRecord change_record
+    System --> HikeOrganizer: result
+else hike not found
+    Facade --> System: throws NoSuchElementException("Unknown hike event")
+    System --> HikeOrganizer: error
+else hike status does not allow closing or deadline not yet reached
+    Facade --> System: throws IllegalStateException
+    System --> HikeOrganizer: error
+end
 
 note across
-  We assume only hike organizers can cancel a Hike.
+  We assume only hike organizers can close a Hike.
   Precondition: actor is a HikeOrganizer.
 end note
 

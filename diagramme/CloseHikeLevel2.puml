@@ -1,13 +1,22 @@
-@startuml 
+@startuml
 participant "HikeEventsFacade" as Facade
 participant "HikeEvetsFactory" as Factory
 participant "HikeEventsRepository" as Repository
 
 Facade -> Facade: closeHike(hikeId, closedBy)
 Facade -> Repository: requireHike(hikeId)
-Repository --> Facade: return HikeEvent hike_event
-Facade -> Facade: hike_event.close() returns StatusChangeRecords status_change_record
-Facade -> Repository: save(hike_event)
 
+alt hike found
+    Repository --> Facade: return HikeEvent hike_event
+    Facade -> Facade: hike_event.close()
+    alt status is OPEN or FULL and deadline is reached
+        Facade -> Facade: returns StatusChangeRecord status_change_record
+        Facade -> Repository: save(hike_event)
+    else status does not allow closing or deadline not yet reached
+        Facade -> Facade: throws IllegalStateException
+    end
+else hike not found
+    Repository --> Facade: throws NoSuchElementException("Unknown hike event")
+end
 
-@enduml 
+@enduml

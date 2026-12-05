@@ -1,4 +1,4 @@
-@startuml 
+@startuml
 
 actor Hiker
 participant "CAR-HMS" as System
@@ -6,8 +6,17 @@ participant "HikerFacade" as Facade
 
 Hiker -> System: sendQuery(query)
 System -> Facade: registerHiker(invitationCode, email, name, phone, homeAddress, dateOfBirth, emergencyContact, skillLevel, waiver)
-Facade --> System: return HikerId hiker_id
-System --> Hiker: results
+
+alt invitation code is valid and email is not already registered
+    Facade --> System: return HikerId hiker_id
+    System --> Hiker: results
+else invitation code is blank
+    Facade --> System: throws IllegalArgumentException("An invitation code is mandatory")
+    System --> Hiker: error
+else a hiker is already registered with this email
+    Facade --> System: throws IllegalArgumentException("A hiker is already registered with this email")
+    System --> Hiker: error
+end
 
 note across
   Precondition: invitationCode is valid and non-blank.

@@ -1,18 +1,23 @@
-@startuml 
-participant "TrailApplicationService" as Service 
-participant "CcnApi" as API 
+@startuml
+participant "TrailApplicationService" as Service
+participant "CcnApi" as API
 
 Service -> Service: snapshotForHikeOn(trailName,Date)
 
 Service -> API: getTrailByName(trailName)
 
-API --> Service: return TrailSnapshot trail_snapshot
-
-Service -> Service: check if trail permits hiking and is open
-
-alt trail is not does not permit hiking or is not open
-Service -> Service: return null and log message
-else trail is acceptable
-Service -> Service: return TrailSnapshot trail_snapshot
+alt trail not found
+    API --> Service: return null
+    Service -> Service: log warning "Unknown trail" and return null
+else trail found
+    API --> Service: return Trail trail
+    alt trail does not permit hiking
+        Service -> Service: log warning "Hiking is not permitted on trail" and return null
+    else hike date is outside the trail's opening season
+        Service -> Service: log warning "date falls outside the opening season" and return null
+    else trail permits hiking and date is within the opening season
+        Service -> Service: trail.snapshot() returns TrailSnapshot trail_snapshot
+    end
+end
 
 @enduml

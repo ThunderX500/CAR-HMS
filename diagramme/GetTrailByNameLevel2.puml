@@ -1,14 +1,17 @@
-@startuml 
+@startuml
 
-participant "TrailApplicationService" as Service 
-participant "CcnApi" as API 
+participant "TrailApplicationService" as Service
+participant "CcnApi" as API
 
-Service -> Service :getAllTrailsByName(name)
+Service -> Service :getTrailByName(name)
 
-Service -> API: getAllTrailsByName(name)
+Service -> API: getTrailByName(name)
 
-API--> Service: return List<Trail> trail
-
-
+alt trail found
+    API --> Service: return Trail trail
+else trail not found
+    API --> Service: return null
+    Service -> Service: log info "No trail found in the CCN catalogue for name"
+end
 
 @enduml

@@ -1,18 +1,25 @@
-@startuml   
+@startuml
 participant "HikeEventsFacade" as Facade
 participant "HikeEvetsFactory" as Factory
 participant "HikeEventsRepository" as Repository
 
 Facade -> Facade : signUpForHike(hiker,HikerRef,hikeId,requestedAt)
 
-Facade -> Repository: requireHike(hikeid)
+Facade -> Repository: requireHike(hikeId)
 
-Repository--> Facade: return HikeEvent hike_event
-
-Facade -> Facade: hike_event.register() and return SignUp sign_up
-
-Facade -> Repository: save(hike_event)
-
-
+alt hike found
+    Repository --> Facade: return HikeEvent hike_event
+    Facade -> Facade: hike_event.register()
+    alt hike accepts sign-ups, deadline not passed and hiker has no active sign-up
+        Facade -> Facade: returns SignUp sign_up
+        Facade -> Repository: save(hike_event)
+    else hike does not accept sign-ups or deadline has passed
+        Facade -> Facade: throws IllegalStateException
+    else hiker already has an active sign-up for this hike
+        Facade -> Facade: throws IllegalArgumentException("Hiker already has an active sign-up")
+    end
+else hike not found
+    Repository --> Facade: throws NoSuchElementException("Unknown hike event")
+end
 
 @enduml
