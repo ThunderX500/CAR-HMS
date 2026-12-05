@@ -9,8 +9,8 @@
 
 | Membre | Numéro étudiant | Compte GitHub |
 |---|---|---|
-| Darcy-Joël Kabura | 300432705 | [ThunderX500](https://github.com/ThunderX500) |
-| Andrianina Rakotobe | 300428674 | [AndSolofo](https://github.com/AndSolofo) |
+| Gregory | 3004123 | [ThunderX500](https://github.com/ThunderX500) |
+| Robert | 3004321 | [AndSolofo](https://github.com/AndSolofo) |
 
 ## Sommaire exécutif
 
@@ -22,8 +22,8 @@ La réalisation du livrable s’est organisée autour de deux ensembles de trava
 
 | Membre | Compte GitHub | Contributions au livrable 2 |
 |---|---|---|
-| Darcy-Joël Kabura | ThunderX500 | Implémentation des commandes d’application Kotlin et raccordement aux façades du domaine; conversion des fabriques en interfaces et développement des stubs; raccordement et renforcement des contrats Cucumber; intégration des événements de domaine et vérification des transitions; correction de la date météorologique, des validations et de la liste d’attente; configuration et exécution des vérifications GitHub Actions; intégration des diagrammes UML, export SVG et préparation du rapport. |
-| Andrianina Rakotobe | AndSolofo | Mise en place du projet Kotlin et des premiers contrats; développement initial des sous-domaines des randonneurs, des événements de randonnée et des sentiers; implémentation des objets-valeurs, entités, façades et logique métier initiales; développement des définitions d’étapes Cucumber et des contrats et tests du catalogue CCN; réalisation des premières versions des diagrammes de classes et des diagrammes de séquence de niveaux 1 et 2, y compris les scénarios alternatifs et d’erreur. |
+| Robert | ThunderX500 | Implémentation des commandes d’application Kotlin et raccordement aux façades du domaine; conversion des fabriques en interfaces et développement des stubs; raccordement et renforcement des contrats Cucumber; intégration des événements de domaine et vérification des transitions; correction de la date météorologique, des validations et de la liste d’attente; configuration et exécution des vérifications GitHub Actions; intégration des diagrammes UML, export SVG et préparation du rapport. |
+| Gregory | AndSolofo | Mise en place du projet Kotlin et des premiers contrats; développement initial des sous-domaines des randonneurs, des événements de randonnée et des sentiers; implémentation des objets-valeurs, entités, façades et logique métier initiales; développement des définitions d’étapes Cucumber et des contrats et tests du catalogue CCN; réalisation des premières versions des diagrammes de classes et des diagrammes de séquence de niveaux 1 et 2, y compris les scénarios alternatifs et d’erreur. |
 
 La répartition des travaux repose sur la complémentarité entre la construction initiale du modèle de domaine et la finalisation des commandes, de l’intégration, des tests et de la documentation. Les contributions sont documentées dans [l’historique des commits du dépôt](https://github.com/ThunderX500/CAR-HMS/commits/main/).
 
