@@ -32,7 +32,7 @@ La transmission de la date de randonnée au service météorologique a été cor
 
 ## Mise à jour UML
 
-Les diagrammes révisés et leurs exports sont répertoriés dans [l'index des diagrammes](uml-index.md). La déclaration d’utilisation de l’IA et la précision concernant les diagrammes UML figurent dans la section 6 du rapport. Les sources Kotlin n'ont pas été modifiées pendant cette étape.
+Les diagrammes révisés et leurs exports sont répertoriés dans [l'index des diagrammes](uml-index.md). La déclaration d’utilisation de l’IA figure dans la section 6 du rapport. Les sources Kotlin n'ont pas été modifiées pendant cette étape.
 
 ## Révision de conformité du modèle et des réalisations
 
