@@ -100,8 +100,8 @@ Le périmètre vérifié couvre la logique métier et les contrats exécutables.
 
 | Membre | GitHub |
 |---|---|
-| Darcy-Joël Kabura | [ThunderX500](https://github.com/ThunderX500) |
-| Andrianina Rakotobe | [AndSolofo](https://github.com/AndSolofo) |
+| Gregory | [ThunderX500](https://github.com/ThunderX500) |
+| Richard | [AndSolofo](https://github.com/AndSolofo) |
 
 **Professeur :** Kalonji Kalala
 
