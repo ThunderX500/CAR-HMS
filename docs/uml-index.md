@@ -1,6 +1,6 @@
 # Diagrammes UML — Livrable 2
 
-Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les cinq diagrammes de classes et les 24 diagrammes de séquence ci-dessous décrivent l'implémentation Kotlin existante. Les trois opérations du catalogue CCN sont détaillées en complément des neuf cas d'utilisation principaux. Les diagrammes sont en anglais pour les noms de classes et de méthodes, en français pour le déroulement des cas d'utilisation. La déclaration d’utilisation de l’IA et la précision concernant les diagrammes UML figurent dans le [rapport](livrable-2.md#6-déclaration-dutilisation-de-lia-générative).
+Les fichiers sources PlantUML se trouvent dans [diagramme/](../diagramme/). Les cinq diagrammes de classes et les 24 diagrammes de séquence ci-dessous décrivent l'implémentation Kotlin existante. Les trois opérations du catalogue CCN sont détaillées en complément des neuf cas d'utilisation principaux. Les diagrammes sont en anglais pour les noms de classes et de méthodes, en français pour le déroulement des cas d'utilisation. La déclaration d’utilisation de l’IA figure dans le [rapport](livrable-2.md#6-déclaration-dutilisation-de-lia-générative).
 
 - [BrowsHikesLevel2.svg](diagrams/BrowsHikesLevel2.svg) · [source PlantUML](../diagramme/BrowsHikesLevel2.puml)
 - [BrowseHikesLevel1.svg](diagrams/BrowseHikesLevel1.svg) · [source PlantUML](../diagramme/BrowseHikesLevel1.puml)
