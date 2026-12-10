@@ -1116,14 +1116,14 @@ class CarhmsStepDefinitions {
     @Then("le systeme retourne le titre, la description, le sentier, la date, l'heure de depart, la duree prevue, la date limite d'inscription et la capacite")
     fun systemReturnsHikeDetails() {
         val hike = viewedHike!!
-        assertTrue(hike.title.value.isNotBlank())
-        assertTrue(hike.description.isNotBlank())
-        assertTrue(hike.trail.name.isNotBlank())
-        assertEquals(hike.schedule.date, hike.signUpWindow.hikeDate)
-        assertNotNull(hike.schedule.startTime)
-        assertTrue(!hike.schedule.expectedDuration.isZero && !hike.schedule.expectedDuration.isNegative)
-        assertNotNull(hike.signUpWindow.deadline)
-        assertTrue(hike.capacity.capacity > 0)
+        val expected = requireNotNull(hikeEventRepository.findById(requestedHikeId!!))
+        assertEquals(expected.id, hike.id)
+        assertEquals(expected.title, hike.title)
+        assertEquals(expected.description, hike.description)
+        assertEquals(expected.trail, hike.trail)
+        assertEquals(expected.schedule, hike.schedule)
+        assertEquals(expected.signUpWindow, hike.signUpWindow)
+        assertEquals(expected.capacity, hike.capacity)
     }
 
     @Then("le systeme retourne les informations de l'organisateur")
@@ -1573,7 +1573,8 @@ class CarhmsStepDefinitions {
             .filter { it.status == SignUpStatus.CONFIRMED }
             .map { it.hiker.email.value }
         assertTrue(confirmed.isNotEmpty())
-        assertEquals(confirmed.toSet(), notifier.recipientsOf(REMINDER_EMAIL).toSet())
+        assertEquals(confirmed.sorted(), notifier.recipientsOf(REMINDER_EMAIL).sorted())
+        assertEquals(confirmed.sorted(), reminderRecipients.sorted())
         assertEquals(currentHike().schedule.date, weather.lastRequestedDate)
         assertEquals(currentHike().trail.trailhead, weather.lastRequestedLocation)
     }
@@ -1608,9 +1609,15 @@ class CarhmsStepDefinitions {
     @Then("aucun courriel n'est envoye aux randonneurs en liste d'attente")
     fun noEmailIsSentToWaitlistedHikers()
     {
+        lastResult.getOrThrow()
         assertTrue(waitlistedEmails.isNotEmpty())
         val recipients = notifier.recipientsOf(REMINDER_EMAIL)
         assertTrue(waitlistedEmails.none { it in recipients })
+        val confirmed = currentHike().activeSignUps
+            .filter { it.status == SignUpStatus.CONFIRMED }
+            .map { it.hiker.email.value }
+        assertEquals(confirmed.sorted(), recipients.sorted())
+        assertEquals(confirmed.sorted(), reminderRecipients.sorted())
     }
 
     @Given("une randonnee ouverte n'a pas encore debute")
@@ -1743,7 +1750,7 @@ class CarhmsStepDefinitions {
     @Then("un courriel indiquant le motif est envoye a ces randonneurs")
     fun anEmailStatingTheReasonIsSentToThoseHikers() {
         assertTrue(cancellationRecipients.isNotEmpty())
-        cancellationRecipients.forEach { assertTrue(notifier.sentTo(it, CANCELLATION_EMAIL)) }
+        assertEquals(cancellationRecipients.sorted(), notifier.recipientsOf(CANCELLATION_EMAIL).sorted())
         assertTrue(notifier.bodiesOf(CANCELLATION_EMAIL).all { it == cancellationReason })
     }
 
