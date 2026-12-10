@@ -290,7 +290,7 @@ Le code Kotlin et les diagrammes ont été alignés lors de la révision de conf
 
 ## 6. Déclaration d’utilisation de l’IA générative
 
-Nous avons utilisé ChatGPT (GPT-6.2, OpenAI) pour l’implémentation Kotlin, les contrats Cucumber, les stubs, les événements de domaine, les corrections techniques et la rédaction du rapport. Le responsable du dépôt précise que la conception et les révisions des diagrammes UML (diagrammes de classes et de séquence) ont été effectuées sans recours à l’IA générative.
+Nous avons utilisé ChatGPT (GPT-6.2, OpenAI) pour l’implémentation Kotlin, les contrats Cucumber, les stubs, les événements de domaine, les corrections techniques et la rédaction du rapport. Nous n’avons utilisé aucune IA générative pour concevoir ou réviser les diagrammes UML (diagrammes de classes et de séquence).
 
 Nous avons vérifié les résultats par l’examen du code, la compilation, l’exécution des 77 tests automatisés et le rendu des 29 diagrammes PlantUML.
 
