@@ -10,7 +10,7 @@ Depuis le dossier carhms : `./gradlew test` (Windows : `gradlew.bat test`). Vér
 
 ## Mise à jour de l'intégration
 
-Le mécanisme technique d'émission des changements d'état déjà décrits dans les postconditions du livrable 1 a été ajouté, ainsi qu'un stub d'enregistrement. Les diagrammes du groupe ont été réalisés par les membres de l'équipe, sans utilisation d'IA générative. Le contrat de rappel est conservé tant que la solution de référence ne justifie pas sa suppression. Le workflow de vérification a été créé après le début de l'implémentation; il ne constitue pas une preuve du bonus TDD.
+Le mécanisme technique d'émission des changements d'état déjà décrits dans les postconditions du livrable 1 a été ajouté, ainsi qu'un stub d'enregistrement. Les versions initiales des diagrammes ont été réalisées par les membres de l'équipe. Le contrat de rappel est conservé tant que la solution de référence ne justifie pas sa suppression. Le workflow de vérification a été créé après le début de l'implémentation; il ne constitue pas une preuve du bonus TDD.
 
 ## Preuve d'exécution
 
@@ -32,7 +32,7 @@ La transmission de la date de randonnée au service météorologique a été cor
 
 ## Mise à jour UML
 
-Les diagrammes révisés et leurs exports sont répertoriés dans [l'index des diagrammes](uml-index.md). Ils ont été réalisés et révisés par les membres du groupe, sans utilisation d'IA générative. Les sources Kotlin n'ont pas été modifiées pendant cette étape.
+Les diagrammes révisés et leurs exports sont répertoriés dans [l'index des diagrammes](uml-index.md). La déclaration d’utilisation de l’IA dans le rapport distingue les versions initiales des révisions ultérieures. Les sources Kotlin n'ont pas été modifiées pendant cette étape.
 
 ## Révision de conformité du modèle et des réalisations
 
