@@ -5,6 +5,9 @@ import seg3x02.carhms.domain.DomainEventEmitter
 import seg3x02.carhms.domain.DomainStateChange
 import seg3x02.carhms.application.services.*
 import seg3x02.carhms.application.usecases.implementation.ContractUseCases
+import seg3x02.carhms.domain.notifications.NotificationService
+import seg3x02.carhms.domain.weather.Forecast
+import seg3x02.carhms.domain.weather.WeatherService
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger as LogbackLogger
 import ch.qos.logback.classic.spi.ILoggingEvent

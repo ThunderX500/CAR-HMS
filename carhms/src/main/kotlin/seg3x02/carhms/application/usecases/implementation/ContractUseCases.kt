@@ -9,7 +9,9 @@ import seg3x02.carhms.domain.hikeevents.EmailAddress as EventEmail
 import seg3x02.carhms.domain.hikers.*
 import seg3x02.carhms.domain.hikers.Difficulty as HikerDifficulty
 import seg3x02.carhms.domain.hikers.EmailAddress as HikerEmail
+import seg3x02.carhms.domain.notifications.NotificationService
 import seg3x02.carhms.domain.trails.TrailApplicationService
+import seg3x02.carhms.domain.weather.WeatherService
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
