@@ -107,7 +107,7 @@ Le périmètre vérifié couvre la logique métier et les contrats exécutables.
 
 ## Déclaration d’utilisation de l’IA
 
-ChatGPT a contribué à l’implémentation, aux tests, à la rédaction et à certaines révisions ultérieures des diagrammes UML initialement réalisés par l’équipe. La déclaration détaillée figure dans le [rapport de conception](docs/livrable-2.md#6-déclaration-dutilisation-de-lia-générative).
+ChatGPT a contribué à l’implémentation, aux tests et à la rédaction du rapport. La déclaration détaillée, y compris la précision du responsable du dépôt concernant les diagrammes UML, figure dans le [rapport de conception](docs/livrable-2.md#6-déclaration-dutilisation-de-lia-générative).
 
 ---
 
