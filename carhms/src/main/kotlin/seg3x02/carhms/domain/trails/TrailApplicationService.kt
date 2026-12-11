@@ -2,6 +2,7 @@ package seg3x02.carhms.domain.trails
 
 import org.slf4j.LoggerFactory
 import seg3x02.carhms.application.dtos.TrailDTO
+import seg3x02.carhms.application.dtos.TrailSnapshotDTO
 import seg3x02.carhms.application.dtos.toDTO
 import java.time.LocalDate
 
@@ -23,15 +24,15 @@ class TrailApplicationService(private val api: CcnTrailApi) {
         return trail?.toDTO()
     }
 
-    fun snapshotForHikeOn(trailName: String, date: LocalDate): TrailSnapshot? {
+    fun snapshotForHikeOn(trailName: String, date: LocalDate): List<TrailSnapshotDTO> {
         val trail = api.getTrailByName(TrailName(trailName))
         if (trail == null) {
             logger.warn("Unknown trail: {}", trailName)
-            return null
+            return emptyList()
         }
         if (!trail.permitsHiking) {
             logger.warn("Hiking is not permitted on trail {}", trail.name)
-            return null
+            return emptyList()
         }
         if (!trail.isOpenOn(date)) {
             logger.warn(
@@ -40,9 +41,9 @@ class TrailApplicationService(private val api: CcnTrailApi) {
                 trail.openingSeason,
                 trail.name,
             )
-            return null
+            return emptyList()
         }
-        return trail.snapshot()
+        return listOf(trail.snapshot().toDTO())
     }
 
     companion object {

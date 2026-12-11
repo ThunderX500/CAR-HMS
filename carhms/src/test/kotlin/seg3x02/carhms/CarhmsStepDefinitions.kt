@@ -1,6 +1,7 @@
 package seg3x02.carhms
 
 import seg3x02.carhms.application.dtos.queries.*
+import seg3x02.carhms.application.dtos.toDomain
 import seg3x02.carhms.domain.DomainEventEmitter
 import seg3x02.carhms.domain.DomainStateChange
 import seg3x02.carhms.application.services.*
@@ -1947,9 +1948,9 @@ class CarhmsStepDefinitions {
 
     @Then("Des Trails sont retourner")
     fun trailSnapshotIsReturned() {
-        val snapshot = trailService.snapshotForHikeOn(hikeTrailName, hikeDate)
-        assertNotNull(snapshot, "Un snapshot aurait du etre retourne")
-        assertEquals(hikeTrailName, snapshot.name)
+        val snapshots = trailService.snapshotForHikeOn(hikeTrailName, hikeDate)
+        assertTrue(snapshots.isNotEmpty(), "Un snapshot aurait du etre retourne")
+        assertEquals(hikeTrailName, snapshots.first().name)
     }
 
     @Given("Aucun sentier n'existe pour un nom donn\u00e9 et une date")
@@ -2022,7 +2023,8 @@ class CarhmsStepDefinitions {
     @Then("Aucune erreur n'est lev\u00e9e")
     fun noErrorIsRaised() {
         assertTrue(lastResult.isSuccess, "Aucune erreur n'aurait du etre levee")
-        assertNull(lastResult.getOrNull(), "Aucun snapshot n'aurait du etre retourne")
+        val returned = lastResult.getOrNull() as? Collection<*>
+        assertTrue(returned.isNullOrEmpty(), "Aucun snapshot n'aurait du etre retourne")
     }
 
     private fun captureSnapshotForHike() {
@@ -2092,6 +2094,8 @@ class CarhmsStepDefinitions {
         requestedAt: LocalDateTime = LocalDateTime.now(clock),
     ): HikeEventId {
         val snapshot = trailService.snapshotForHikeOn(trailName, date)
+            .firstOrNull()
+            ?.toDomain()
             ?: error("Sentier indisponible pour le seed: $trailName")
         val hikeId = hikeEventsFacade.createHike(
             organizer = OrganizerRef(registerHikerIfAbsent(ORGANIZER_EMAIL, HikerDifficulty.VERY_DIFFICULT), EventEmail(ORGANIZER_EMAIL), "Organisateur du club"),

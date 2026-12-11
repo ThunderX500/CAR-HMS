@@ -1,6 +1,7 @@
 package seg3x02.carhms.application.usecases.implementation
 
 import seg3x02.carhms.application.dtos.queries.*
+import seg3x02.carhms.application.dtos.toDomain
 import seg3x02.carhms.application.services.*
 import seg3x02.carhms.application.usecases.*
 import seg3x02.carhms.domain.hikeevents.*
@@ -65,6 +66,8 @@ class ContractUseCases(
         require(query.description.isNotBlank()) { "Description obligatoire" }
         val organizer = hiker(query.organizerEmail)
         val snapshot = trails.snapshotForHikeOn(query.trailName, query.date)
+            .firstOrNull()
+            ?.toDomain()
             ?: throw NoSuchElementException("Sentier indisponible: ${query.trailName}")
         check(organizer.isOrganizer) { "Organisateur requis" }
         check(organizer.canOrganizeHikeOfDifficulty(
