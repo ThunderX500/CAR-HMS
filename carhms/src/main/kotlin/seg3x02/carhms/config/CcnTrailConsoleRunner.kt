@@ -4,7 +4,7 @@ import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.CommandLineRunner
 import org.springframework.stereotype.Component
 import seg3x02.carhms.application.dtos.TrailDTO
-import seg3x02.carhms.domain.trails.TrailController
+import seg3x02.carhms.infrastructure.web.TrailController
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -29,7 +29,7 @@ class CcnTrailConsoleRunner(
 
         println()
         println("Recherche par nom: \"$SAMPLE_TRAIL\"")
-        val sample = controller.getTrailByName(SAMPLE_TRAIL)
+        val sample = controller.getTrailByName(SAMPLE_TRAIL).body
         if (sample == null) {
             println("  aucun sentier trouve")
         } else {
