@@ -1,20 +1,14 @@
 package seg3x02.carhms.infrastructure.ccn
 
 import org.slf4j.LoggerFactory
+import seg3x02.carhms.application.dtos.TrailDTO
+import seg3x02.carhms.application.dtos.toDomain
 import seg3x02.carhms.domain.hikeevents.Difficulty
-import seg3x02.carhms.domain.trails.CcnPublication
-import seg3x02.carhms.domain.trails.HikingPermission
 import seg3x02.carhms.domain.trails.OpeningSeason
 import seg3x02.carhms.domain.trails.ParkingAvailability
 import seg3x02.carhms.domain.trails.Trail
-import seg3x02.carhms.domain.trails.TrailLocation
-import seg3x02.carhms.domain.trails.TrailName
-import seg3x02.carhms.domain.trails.TrailRoute
-import seg3x02.carhms.domain.trails.TrailSector
 import seg3x02.carhms.domain.trails.TrailSurface
 import seg3x02.carhms.domain.trails.TrailType
-import seg3x02.carhms.domain.trails.TrailZone
-import seg3x02.carhms.domain.trails.TrailheadLocation
 import java.time.LocalDate
 import kotlin.math.asin
 import kotlin.math.cos
@@ -33,28 +27,39 @@ object CcnTrailFeatureMapper {
 
     private fun toTrailOrNull(segments: List<CcnFeature>): Trail? {
         val reference = segments.first().attributes
-        return runCatching { toTrail(segments, reference) }
+        return runCatching { toTrailDto(segments, reference).toDomain() }
             .onFailure { failure ->
                 logger.warn("Skipping CCN trail {}: {}", reference.trailName, failure.message)
             }
             .getOrNull()
     }
 
-    private fun toTrail(segments: List<CcnFeature>, reference: CcnAttributes): Trail {
+    private fun toTrailDto(segments: List<CcnFeature>, reference: CcnAttributes): TrailDTO {
+        val name = reference.trailName!!.trim()
         val paths = segments.flatMap { it.geometry?.paths.orEmpty() }.filter { it.isNotEmpty() }
-        val name = TrailName(reference.trailName!!.trim())
-        return Trail(
+        val start = paths.firstOrNull()?.firstOrNull()
+        require(start != null && start.size >= 2) { "no geometry published for $name" }
+        val sector = reference.sector.orFallback()
+        val season = openingSeason(reference.season)
+        return TrailDTO(
             name = name,
-            type = trailType(reference.trailType),
-            surface = trailSurface(reference.surface),
-            difficulty = difficulty(reference.difficulty),
-            openingSeason = openingSeason(reference.season),
-            location = location(reference),
-            parking = parking(reference.parking),
-            route = route(paths),
-            trailhead = trailhead(name, reference, paths),
-            hikingPermission = HikingPermission.of(english(reference.hiking) == HIKING_YES),
-            publication = publication(reference),
+            type = trailType(reference.trailType).label,
+            surface = trailSurface(reference.surface).label,
+            difficulty = difficulty(reference.difficulty).label,
+            openingSeasonFrom = season.from,
+            openingSeasonTo = season.to,
+            sector = sector,
+            zone = english(reference.portfolio).orFallback(),
+            parking = parking(reference.parking).label,
+            lengthKm = paths.sumOf { pathLengthKm(it) },
+            elevationGainMeters = 0,
+            loop = isLoop(paths),
+            trailheadDescription = "$name - secteur $sector",
+            trailheadLatitude = start[LATITUDE],
+            trailheadLongitude = start[LONGITUDE],
+            hikingPermitted = english(reference.hiking) == HIKING_YES,
+            publicationReference = publicationReference(reference),
+            publishedOn = publishedOn(reference),
         )
     }
 
@@ -90,11 +95,6 @@ object CcnTrailFeatureMapper {
         else -> OpeningSeason.YEAR_ROUND
     }
 
-    private fun location(attributes: CcnAttributes): TrailLocation = TrailLocation(
-        sector = TrailSector(attributes.sector.orFallback()),
-        zone = TrailZone(english(attributes.portfolio).orFallback()),
-    )
-
     private fun String?.orFallback(): String {
         val trimmed = this?.trim()
         return if (trimmed.isNullOrBlank() || trimmed.equals(UNKNOWN_VALUE, ignoreCase = true)) {
@@ -109,12 +109,6 @@ object CcnTrailFeatureMapper {
         PARKING_NONE -> ParkingAvailability.NONE
         else -> ParkingAvailability.LIMITED
     }
-
-    private fun route(paths: List<List<List<Double>>>): TrailRoute = TrailRoute(
-        lengthKm = paths.sumOf { pathLengthKm(it) },
-        elevationGainMeters = 0,
-        loop = isLoop(paths),
-    )
 
     private fun pathLengthKm(path: List<List<Double>>): Double =
         path.zipWithNext { from, to -> distanceKm(from, to) }.sum()
@@ -136,33 +130,18 @@ object CcnTrailFeatureMapper {
         return 2 * EARTH_RADIUS_KM * asin(min(1.0, sqrt(haversine)))
     }
 
-    private fun trailhead(
-        name: TrailName,
-        attributes: CcnAttributes,
-        paths: List<List<List<Double>>>,
-    ): TrailheadLocation {
-        val start = paths.firstOrNull()?.firstOrNull()
-        require(start != null && start.size >= 2) { "no geometry published for ${name.value}" }
-        return TrailheadLocation(
-            description = "$name - secteur ${attributes.sector.orFallback()}",
-            latitude = start[LATITUDE],
-            longitude = start[LONGITUDE],
-        )
+    private fun publicationReference(attributes: CcnAttributes): String {
+        val number = attributes.trailNumber?.trim()
+        return if (number.isNullOrBlank() || number.equals(UNKNOWN_VALUE, ignoreCase = true)) {
+            "NCC-OBJECTID-${attributes.objectId ?: FALLBACK_LABEL}"
+        } else {
+            number
+        }
     }
 
-    private fun publication(attributes: CcnAttributes): CcnPublication {
-        val number = attributes.trailNumber?.trim()
-        val reference =
-            if (number.isNullOrBlank() || number.equals(UNKNOWN_VALUE, ignoreCase = true)) {
-                "NCC-OBJECTID-${attributes.objectId ?: FALLBACK_LABEL}"
-            } else {
-                number
-            }
+    private fun publishedOn(attributes: CcnAttributes): LocalDate {
         val year = YEAR_PATTERN.find(attributes.dateBuilt.orEmpty())?.value?.toIntOrNull()
-        return CcnPublication(
-            reference = reference,
-            publishedOn = year?.let { LocalDate.of(it, 1, 1) } ?: LocalDate.now(),
-        )
+        return year?.let { LocalDate.of(it, 1, 1) } ?: LocalDate.now()
     }
 
     private const val UNKNOWN_VALUE = "N/A"
