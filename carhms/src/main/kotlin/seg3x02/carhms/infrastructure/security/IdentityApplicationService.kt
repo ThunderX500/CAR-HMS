@@ -20,7 +20,7 @@ class IdentityApplicationService(
         val email = normalizedEmail(input.email)
         EmailAddress(email)
         validPassword(input.password)
-        val hash = encoder.encode(input.password)
+        val hash = requireNotNull(encoder.encode(input.password))
         return tx.write {
             require(accounts.find(email) == null) { "Account unavailable" }
             val id = registration.registerHiker(input.copy(email = email))

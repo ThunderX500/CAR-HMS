@@ -121,7 +121,7 @@ class AccountSecurity {
             validPassword(password)
             tx.write {
                 val existing = accounts.find(key)
-                if (existing == null) accounts.insert(key, encoder.encode(password), "ADMIN")
+                if (existing == null) accounts.insert(key, requireNotNull(encoder.encode(password)), "ADMIN")
                 else check(existing.role == "ADMIN") { "Bootstrap account already exists with another role" }
             }
         }
