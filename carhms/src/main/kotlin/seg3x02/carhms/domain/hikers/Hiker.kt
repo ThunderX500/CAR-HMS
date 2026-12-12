@@ -44,6 +44,9 @@ class Hiker(
     val membershipHistory: List<MembershipChange>
         get() = membershipChanges.toList()
 
+    internal val persistedCertification: CertificationRegistration?
+        get() = certificationRegistration
+
     val certification: LeaderCertification?
         get() = certificationRegistration?.certification
 

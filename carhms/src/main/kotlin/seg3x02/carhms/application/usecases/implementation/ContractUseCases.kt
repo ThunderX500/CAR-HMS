@@ -78,17 +78,8 @@ class ContractUseCases(
             SignUpWindow(query.date, query.signUpDeadline), HikeEventCapacity(query.capacity))
     }
 
-    override fun registerHiker(query: RegisterHikerQuery): HikerId {
-        require(query.waiverAccepted) { "La decharge doit etre acceptee" }
-        val dob = DateOfBirth(query.dateOfBirth)
-        val waiver = WaiverAcceptance.accept(dob, LocalDate.now(clock), query.legalGuardianName)
-        val id = hikers.registerHiker(query.invitationCode, HikerEmail(query.email),
-            PersonName(query.firstName, query.lastName), PhoneNumber(query.phoneNumber),
-            HomeAddress(query.homeAddress), dob,
-            EmergencyContact(query.emergencyContactName, PhoneNumber(query.emergencyContactPhone)),
-            hikerDifficulty(query.skillLevel), waiver)
-        return id
-    }
+    override fun registerHiker(query: RegisterHikerQuery): HikerId =
+        RegistrationCommand(hikers, clock).registerHiker(query)
 
     override fun signUpForHike(query: SignUpForHikeQuery): SignUpId {
         val member = hiker(query.hikerEmail)
