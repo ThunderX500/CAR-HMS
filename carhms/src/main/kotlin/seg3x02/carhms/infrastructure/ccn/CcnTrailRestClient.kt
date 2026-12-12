@@ -38,26 +38,13 @@ class CcnTrailRestClient(
             .encode()
             .toUri()
 
-        val response = runCatching {
-            restClient.get().uri(uri).retrieve().body(CcnQueryResponse::class.java)
-        }.onFailure { failure ->
-            when (failure) {
-                is RestClientException -> logger.error(
-                    "The CCN trail service could not be reached: {}",
-                    failure.cause?.message ?: failure.message,
-                )
-
-                else -> throw failure
-            }
-        }.getOrNull() ?: return emptyList()
+        val response = restClient.get().uri(uri).retrieve().body(CcnQueryResponse::class.java)
+            ?: throw RestClientException("The CCN trail service returned an empty response")
 
         response.error?.let { error ->
-            logger.error(
-                "The CCN trail service rejected the query (code {}): {}",
-                error.code,
-                error.message,
+            throw RestClientException(
+                "The CCN trail service rejected the query (code ${error.code}): ${error.message}",
             )
-            return emptyList()
         }
         if (response.exceededTransferLimit) {
             logger.warn(
