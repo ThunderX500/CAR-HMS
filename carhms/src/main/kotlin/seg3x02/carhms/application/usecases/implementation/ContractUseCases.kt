@@ -78,17 +78,8 @@ class ContractUseCases(
             SignUpWindow(query.date, query.signUpDeadline), HikeEventCapacity(query.capacity))
     }
 
-    override fun registerHiker(query: RegisterHikerQuery): HikerId {
-        require(query.waiverAccepted) { "La decharge doit etre acceptee" }
-        val dob = DateOfBirth(query.dateOfBirth)
-        val waiver = WaiverAcceptance.accept(dob, LocalDate.now(clock), query.legalGuardianName)
-        val id = hikers.registerHiker(query.invitationCode, HikerEmail(query.email),
-            PersonName(query.firstName, query.lastName), PhoneNumber(query.phoneNumber),
-            HomeAddress(query.homeAddress), dob,
-            EmergencyContact(query.emergencyContactName, PhoneNumber(query.emergencyContactPhone)),
-            hikerDifficulty(query.skillLevel), waiver)
-        return id
-    }
+    override fun registerHiker(query: RegisterHikerQuery): HikerId =
+        RegistrationCommand(hikers, clock).registerHiker(query)
 
     override fun signUpForHike(query: SignUpForHikeQuery): SignUpId {
         val member = hiker(query.hikerEmail)
@@ -163,40 +154,15 @@ class ContractUseCases(
             }
     }
 
-    override fun viewHikerDetails(query: HikerDetailsQuery): Hiker {
-        authorized(query.requestedBy, query.hikerEmail)
-        return hikers.viewHikerDetails(hiker(query.hikerEmail).id, HikerEmail(query.requestedBy))
-    }
+    override fun viewHikerDetails(query: HikerDetailsQuery): Hiker =
+        ProfileCommands(hikers, administrators).viewHikerDetails(query)
 
-    override fun updateHikerInfo(query: UpdateHikerInfoQuery): Hiker {
-        authorized(query.requestedBy, query.hikerEmail)
-        val target = hiker(query.hikerEmail)
-        val name = if (query.firstName != null || query.lastName != null)
-            PersonName(query.firstName ?: target.name.firstName, query.lastName ?: target.name.lastName)
-            else null
-        val emergency = if (query.emergencyContactName != null || query.emergencyContactPhone != null)
-            EmergencyContact(query.emergencyContactName ?: target.emergencyContact.name,
-                query.emergencyContactPhone?.let { PhoneNumber(it) } ?: target.emergencyContact.phone)
-            else null
-        return hikers.updateHikerInfo(target.id, name, query.phoneNumber?.let { PhoneNumber(it) },
-            query.homeAddress?.let { HomeAddress(it) }, emergency,
-            query.skillLevel?.let { hikerDifficulty(it) })
-    }
+    override fun updateHikerInfo(query: UpdateHikerInfoQuery): Hiker =
+        ProfileCommands(hikers, administrators).updateHikerInfo(query)
 
-    override fun updateMembershipStatus(query: UpdateMembershipStatusQuery): Hiker {
-        check(administrators.isAdmin(query.updatedBy)) { "Administrateur requis" }
-        val status = MembershipStatus.fromLabel(query.membershipStatus)
-            ?: throw IllegalArgumentException("Statut d'adhesion inconnu")
-        return hikers.updateMembershipStatus(hiker(query.hikerEmail).id, status, HikerEmail(query.updatedBy))
-    }
+    override fun updateMembershipStatus(query: UpdateMembershipStatusQuery): Hiker =
+        ProfileCommands(hikers, administrators).updateMembershipStatus(query)
 
-    override fun registerLeaderCertification(query: RegisterLeaderCertificationQuery): Hiker {
-        check(administrators.isAdmin(query.registeredBy)) { "Administrateur requis" }
-        val level = HikerDifficulty.fromLabel(query.organizerLevel)
-            ?: throw IllegalArgumentException("Niveau d'organisateur inconnu")
-        val certification = LeaderCertification(CertificationNumber(query.certificateNumber),
-            CertificationValidity(query.issueDate, query.expiryDate), level)
-        return hikers.registerLeaderCertification(hiker(query.hikerEmail).id, certification,
-            HikerEmail(query.registeredBy))
-    }
+    override fun registerLeaderCertification(query: RegisterLeaderCertificationQuery): Hiker =
+        ProfileCommands(hikers, administrators).registerLeaderCertification(query)
 }

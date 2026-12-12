@@ -44,6 +44,27 @@ class HikeEvent(
     val occupancy: Occupancy
         get() = Occupancy(capacity, signUps.count { it.status == SignUpStatus.CONFIRMED })
 
+    // Persistence-only access: includes cancelled registrations, not just active ones.
+    internal val persistedSignUps: List<SignUp>
+        get() = signUps.toList()
+
+    /** Restore a trusted database snapshot without replaying commands or emitting events. */
+    internal fun restoreState(records: List<StatusChangeRecord>, registrations: List<SignUp>,
+                              cancelled: CancellationRecord?) {
+        require(records.isNotEmpty() && records.first() == history.first())
+        require(records.zipWithNext().all { (a, b) -> a.to == b.from })
+        require(registrations.all { it.hikeId == id })
+        require(registrations.map { it.id }.distinct().size == registrations.size)
+        require((records.last().to == HikeStatus.CANCELLED) == (cancelled != null))
+        require(registrations.count { it.status == SignUpStatus.CONFIRMED } <= capacity.capacity)
+        require(records.last().to != HikeStatus.CANCELLED || registrations.none { it.status.isActive })
+        history.clear()
+        history.addAll(records)
+        signUps.clear()
+        signUps.addAll(registrations)
+        cancellation = cancelled
+    }
+
     val activeSignUps: List<SignUp>
         get() = signUps.filter { it.status.isActive }
 
