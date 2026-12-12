@@ -112,3 +112,47 @@ ChatGPT a contribué à l’implémentation, aux tests et à la rédaction du ra
 ---
 
 Projet universitaire — SEG 3502, Automne 2026.
+
+
+## Livrable 3 — infrastructure : persistance et sécurité
+
+Cette étape conserve les règles métier et les contrats Cucumber du livrable 2. Les dépôts JDBC stockent les randonneurs, invitations, certifications, historiques d'adhésion, randonnées, inscriptions et événements du domaine. Les comptes d'authentification sont séparés des profils. Le fichier H2 local persiste entre les redémarrages; PostgreSQL est configurable par les variables de connexion (la vérification automatisée utilise H2). Ne pas publier les fichiers de données ni les mots de passe.
+
+### Démarrage du backend
+
+Depuis `carhms/`, avec Java 21 :
+
+```bash
+export WALKY_ADMIN_EMAIL=admin@example.test
+# Définir WALKY_ADMIN_PASSWORD dans l'environnement avec un secret local unique (12 caractères minimum).
+./gradlew bootRun
+```
+
+Le compte administrateur est créé une seule fois si les deux variables sont fournies. Aucun compte privilégié ni mot de passe par défaut n'est activé. La base locale se trouve sous `carhms/data/`. Pour PostgreSQL, fournir `WALKY_DB_URL`, `WALKY_DB_USER` et `WALKY_DB_PASSWORD`. Activer `WALKY_SECURE_COOKIE=true` en production HTTPS.
+
+### API disponible pour cette étape
+
+| Méthode et chemin | Accès |
+|---|---|
+| GET /api/auth/csrf | Public; retourne le jeton CSRF |
+| POST /api/auth/login | Public; formulaire email/password + CSRF, session HTTP |
+| POST /api/auth/register | Public; JSON RegisterHikerQuery et invitation valide + CSRF |
+| POST /api/auth/logout | Session + CSRF |
+| GET /api/auth/me | Connecté; rôles courants |
+| GET /api/hikes/open | Public; filtres trail, date ISO et difficulty |
+| GET /api/hikes/open/{id} | Public; uniquement randonnée ouverte, données non privées |
+| POST /api/admin/invitations | Administrateur; JSON avec email, code retourné une seule fois |
+| GET /api/hikers/{email} | Propriétaire ou administrateur |
+| PATCH /api/hikers/{email} | Propriétaire ou administrateur |
+| PUT /api/admin/hikers/{email}/membership | Administrateur; JSON status |
+| PUT /api/admin/hikers/{email}/certification | Administrateur; JSON certificateNumber, issueDate, expiryDate, organizerLevel |
+
+Conserver le cookie de session et transmettre le jeton CSRF via l'en-tête indiqué par /api/auth/csrf pour chaque mutation; récupérer un nouveau jeton après connexion/déconnexion. Les mots de passe sont hachés avec BCrypt. Les codes d'invitation sont liés au courriel, à usage unique, générés aléatoirement et stockés sous forme de condensat SHA-256. L'identité de l'auteur provient du principal authentifié et non du corps JSON. Le rôle organisateur découle de l'adhésion et de la certification valides; la vérification dynamique doit être appelée par les futurs adaptateurs de création de randonnée. Les routes non explicitement autorisées sont refusées.
+
+Les commandes de mutation doivent utiliser CommandTransaction pour englober lecture, modification, stockage et émission d'événements, avec verrou transactionnel en base. La vérification de la sécurité et de la persistance ne remplace pas les contrats métier existants.
+
+### Périmètre restant
+
+L'interface Angular, les autres contrôleurs de randonnée, le rapport d'utilisation, les services externes réels, le planificateur et Docker Compose seront intégrés séparément. Cette étape ne constitue pas encore le système complet. Les tests existants sont conservés; les nouveaux tests d'infrastructure peuvent être exécutés avec `./gradlew clean test`.
+
+Assistance IA : ChatGPT (GPT-6.2) a aidé à implémenter les adaptateurs JDBC, les mécanismes de sécurité et les tests d'infrastructure du livrable 3. La vérification doit s'appuyer sur les résultats Gradle et l'examen des sources.

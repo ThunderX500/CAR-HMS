@@ -1,0 +1,47 @@
+name: Livrable 3 infrastructure verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'carhms/**'
+      - '.github/workflows/verify-livrable3.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts-and-infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: carhms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile and run all existing and infrastructure tests
+        run: bash ./gradlew clean test --no-daemon
+      - name: Verify execution counts
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          roots = [ET.parse(p).getroot() for p in Path("build/test-results/test").glob("TEST-*.xml")]
+          cases = [c for r in roots for c in r.findall("testcase")]
+          tests = len(cases)
+          failed = sum(int(r.get("failures",0))+int(r.get("errors",0)) for r in roots)
+          skipped = sum(int(r.get("skipped",0)) for r in roots)
+          infra = sum("Infrastructure" in c.get("classname","") for c in cases)
+          print(f"TEST RESULTS: {tests} executed, {failed} failures, {skipped} skipped; {infra} infrastructure")
+          assert tests >= 82 and infra >= 5 and failed == 0 and skipped == 0
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: livrable3-test-report
+          path: |
+            carhms/build/reports/tests/test/
+            carhms/build/test-results/test/
+          if-no-files-found: warn

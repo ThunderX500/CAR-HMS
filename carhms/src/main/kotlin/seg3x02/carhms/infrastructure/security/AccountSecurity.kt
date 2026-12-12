@@ -113,8 +113,8 @@ class AccountSecurity {
     @Bean fun profileCommands(hikers: HikerFacade, roles: AccountRoles): ProfileCommands = ProfileCommands(hikers, roles)
     @Bean fun openHikeQueries(hikes: HikeEventsFacade): OpenHikeQueries = OpenHikeQueries(hikes)
     @Bean fun adminBootstrap(accounts: JdbcAccountRepository, encoder: PasswordEncoder, tx: CommandTransaction,
-        @Value("${walky.admin.email:}") email: String,
-        @Value("${walky.admin.password:}") password: String): ApplicationRunner = ApplicationRunner {
+        @Value("\${walky.admin.email:}") email: String,
+        @Value("\${walky.admin.password:}") password: String): ApplicationRunner = ApplicationRunner {
         if (email.isNotBlank() || password.isNotBlank()) {
             val key = normalizedEmail(email)
             EmailAddress(key)

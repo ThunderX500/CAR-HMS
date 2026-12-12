@@ -1,6 +1,7 @@
 package seg3x02.carhms.infrastructure.web
 
 import org.springframework.http.HttpStatus
+import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.web.csrf.CsrfToken
 import org.springframework.web.bind.annotation.*
@@ -49,7 +50,7 @@ class IdentityController(private val identity: IdentityApplicationService,
         identity.certification(actor.name, email, input)
 
     @GetMapping("/hikes/open")
-    fun list(@RequestParam(required=false) trail: String?, @RequestParam(required=false) date: LocalDate?,
+    fun list(@RequestParam(required=false) trail: String?, @RequestParam(required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) date: LocalDate?,
         @RequestParam(required=false) difficulty: String?) = tx.read { openHikes.list(trail, date, difficulty) }
 
     @GetMapping("/hikes/open/{id}")

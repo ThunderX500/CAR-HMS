@@ -38,3 +38,9 @@ out/
 
 ### Kotlin ###
 .kotlin
+
+# Local persistent data and secrets
+data/
+.env
+*.mv.db
+*.trace.db
