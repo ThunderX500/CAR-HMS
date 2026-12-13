@@ -66,6 +66,14 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
     fun listOpenHikes(): List<HikeEvent> =
         repository.findByStatus(HikeStatus.OPEN).sortedBy { it.schedule.startDateTime }
 
+    /**
+     * Liste les randonnees des statuts demandes, triees par date de depart. Sans
+     * argument, retourne l'historique complet, ce dont le rapport d'utilisation
+     * des sentiers a besoin pour compter les randonnees tenues et annulees.
+     */
+    fun listHikes(statuses: Set<HikeStatus> = HikeStatus.entries.toSet()): List<HikeEvent> =
+        statuses.flatMap { repository.findByStatus(it) }.sortedBy { it.schedule.startDateTime }
+
     fun searchHikes(
         trailName: String? = null,
         date: LocalDate? = null,

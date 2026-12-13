@@ -84,9 +84,11 @@ Le rapport HTML des tests est généré dans `carhms/build/reports/tests/test/in
 
 | Indicateur | Résultat |
 |---|---:|
-| Tests exécutés | 77 |
+| Tests exécutés | 100 |
 | Échecs et erreurs | 0 |
 | Tests ignorés | 0 |
+| Scénarios de contrats Cucumber | 76 |
+| Contrats de l'adaptateur web | 23 |
 | Fichiers de contrats Cucumber | 19 |
 | Diagrammes de classes | 5 |
 | Diagrammes de séquence | 24 |
@@ -94,7 +96,54 @@ Le rapport HTML des tests est généré dans `carhms/build/reports/tests/test/in
 
 [Consulter l’exécution GitHub Actions réussie](https://github.com/ThunderX500/CAR-HMS/actions/runs/47493050606).
 
-Le périmètre vérifié couvre la logique métier et les contrats exécutables. L’authentification, le planificateur et la persistance de production ne sont pas implémentés à ce stade.
+Le périmètre vérifié couvre la logique métier, les contrats exécutables et l’adaptateur web. La persistance de production, le mécanisme d’authentification et le planificateur arrivent par la fusion des branches `livrable3-persistence-security` et `livrable3-API`.
+
+## Adaptateur web (livrable 3)
+
+Le backend expose les commandes de la couche applicative par un **répartiteur
+générique** : un seul contrôleur, `infrastructure/web/WebController.kt`, et un
+catalogue de 21 commandes, plutôt qu’une méthode par point de terminaison.
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| POST | `/api/command/{nom}` | Invoque une commande; le corps JSON porte son DTO de requête |
+| GET | `/api/query/{nom}` | Invoque une lecture avec les paramètres de requête |
+| GET | `/api/commands` | Décrit le catalogue, qui sert de manifeste au client Angular |
+
+Les contrôleurs n’accèdent jamais aux dépôts ni au domaine : le catalogue ne
+dépend que d’interfaces de `application.usecases`, et les résultats passent par
+la fonction polymorphe `toResponse`. La règle est vérifiable :
+
+```bash
+cd carhms/src/main/kotlin/seg3x02/carhms
+grep -r "import seg3x02.carhms.domain" infrastructure/web/   # aucun résultat
+```
+
+L’identité de l’appelant est toujours fournie par le serveur. Les champs
+`hikerEmail`, `requestedBy`, `updatedBy`, `registeredBy`, `cancelledBy` et
+`organizerEmail` sont écrasés avec le courriel authentifié avant la liaison du
+DTO : un client ne peut pas se déclarer quelqu’un d’autre.
+
+### Déclencher manuellement le planificateur
+
+« Fermer une randonnée » et « Envoyer un rappel de randonnée » sont déclenchés
+par un planificateur. Pour les exécuter sans attendre une échéance réelle, le
+répartiteur les expose comme commandes d’administrateur :
+
+```bash
+curl -X POST localhost:8080/api/command/closeHike   -H 'Content-Type: application/json' -d '{"hikeId":"<id>"}'
+
+curl -X POST localhost:8080/api/command/sendHikeReminder   -H 'Content-Type: application/json' -d '{"hikeId":"<id>"}'
+```
+
+### Activation
+
+Le paquet est actif sous le profil Spring `web`, qui suppose la couche
+applicative câblée. Sur cette branche, aucun dépôt de production n’est encore
+implémenté : le contexte Spring par défaut démarre donc sans l’adaptateur, et
+l’exactitude de celui-ci est établie par `WebControllerTests`. Les étapes de
+fusion sont décrites dans
+[`infrastructure/web/README.md`](carhms/src/main/kotlin/seg3x02/carhms/infrastructure/web/README.md).
 
 ## Équipe
 

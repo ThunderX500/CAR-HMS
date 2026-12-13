@@ -1,6 +1,7 @@
 package seg3x02.carhms.application.usecases
 
 import seg3x02.carhms.application.dtos.queries.CancelHikeQuery
+import seg3x02.carhms.domain.hikeevents.CancellationRecord
 
 /**
  * Cas d'utilisation : Annuler une randonnee (Cancel Hike).
@@ -15,5 +16,5 @@ interface CancelHike {
      * confirmees et en liste d'attente a annulees, et avise ces randonneurs du
      * motif.
      */
-    fun cancelHike(query: CancelHikeQuery): Any
+    fun cancelHike(query: CancelHikeQuery): CancellationRecord
 }

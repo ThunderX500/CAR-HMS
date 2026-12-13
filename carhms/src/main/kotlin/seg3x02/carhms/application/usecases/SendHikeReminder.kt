@@ -14,5 +14,5 @@ interface SendHikeReminder {
      * avec un avertissement meteorologique si de la pluie ou de la neige est
      * prevue au point de depart du sentier.
      */
-    fun sendHikeReminder(query: SendHikeReminderQuery): Any
+    fun sendHikeReminder(query: SendHikeReminderQuery): List<String>
 }

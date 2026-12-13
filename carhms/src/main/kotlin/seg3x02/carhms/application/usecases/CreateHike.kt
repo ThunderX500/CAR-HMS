@@ -1,6 +1,7 @@
 package seg3x02.carhms.application.usecases
 
 import seg3x02.carhms.application.dtos.queries.CreateHikeQuery
+import seg3x02.carhms.domain.hikeevents.HikeEventId
 
 /**
  * Cas d'utilisation : Creer une randonnee (Create Hike).
@@ -16,5 +17,5 @@ interface CreateHike {
      * certification et niveau de l'organisateur), attribue un identifiant unique
      * et enregistre la randonnee comme ouverte.
      */
-    fun createHike(query: CreateHikeQuery): Any
+    fun createHike(query: CreateHikeQuery): HikeEventId
 }

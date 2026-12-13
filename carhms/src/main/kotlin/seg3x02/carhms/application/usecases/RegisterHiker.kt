@@ -1,6 +1,7 @@
 package seg3x02.carhms.application.usecases
 
 import seg3x02.carhms.application.dtos.queries.RegisterHikerQuery
+import seg3x02.carhms.domain.hikers.HikerId
 
 /**
  * Cas d'utilisation : Enregistrer un randonneur (Register Hiker).
@@ -15,5 +16,5 @@ interface RegisterHiker {
      * validation du code d'invitation et acceptation de la decharge de
      * responsabilite.
      */
-    fun registerHiker(query: RegisterHikerQuery): Any
+    fun registerHiker(query: RegisterHikerQuery): HikerId
 }
