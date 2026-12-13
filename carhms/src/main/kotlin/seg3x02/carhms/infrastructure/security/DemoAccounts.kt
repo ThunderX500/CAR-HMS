@@ -13,7 +13,9 @@ import java.time.LocalDate
 @Configuration
 @ConditionalOnProperty(name=["walky.demo.enabled"],havingValue="true")
 class DemoAccounts {
-    @Bean fun demoSetup(identity:IdentityApplicationService,accounts:JdbcAccountRepository,
+    @Bean
+    @org.springframework.core.annotation.Order(10)
+    fun demoSetup(identity:IdentityApplicationService,accounts:JdbcAccountRepository,
         invitations:InvitationRepository,tx:CommandTransaction,clock:Clock,
         @org.springframework.beans.factory.annotation.Value("\${walky.admin.email:}") admin:String):ApplicationRunner=ApplicationRunner {
         if (admin.isNotBlank() && accounts.find(admin)?.role=="ADMIN") {

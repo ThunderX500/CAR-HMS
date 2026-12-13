@@ -28,7 +28,7 @@ class WalkyApp implements OnInit {
     return response.status===204?null:response.json();
   }
   async run(action:()=>Promise<void>,success=''){this.busy=true;this.error='';this.message='';try{await action();this.message=success;}catch(e){this.error=e instanceof Error?e.message:String(e);}finally{this.busy=false;}}
-  go(p:string){this.page=p;this.selected=null;this.error='';this.message='';}
+  go(p:string){if(p==='admin'){this.target='';this.profile={};this.inviteCode='';}this.page=p;this.selected=null;this.error='';this.message='';}
   async browse(mode='open'){this.go('browse');await this.run(async()=>{if(mode==='open'){const q=new URLSearchParams();Object.entries(this.search).forEach(([k,v])=>{if(v)q.set(k,v)});this.hikes=await this.api('/hikes/open?'+q);}else{this.hikes=await this.api('/hikes/'+mode);}});}
   async login(){await this.run(async()=>{await this.api('/auth/login','POST',this.credentials,true);this.me=await this.api('/auth/me');this.credentials.password='';this.go('browse');this.hikes=await this.api('/hikes/open');},'Bienvenue !');}
   async logout(){await this.run(async()=>{await this.api('/auth/logout','POST');this.me=null;this.profile={};this.signups=[];this.managed=[];this.go('browse');this.hikes=await this.api('/hikes/open');},'Vous êtes déconnecté.');}
