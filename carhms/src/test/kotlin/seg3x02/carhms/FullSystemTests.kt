@@ -77,8 +77,8 @@ class FullSystemTests {
             assertEquals(0,jobs.run()["reminders"])
             val messages=jdbc.queryForList("SELECT body FROM notification_outbox WHERE kind='rappel' AND recipient=?",String::class.java,second)
             assertEquals(1,messages.size)
-            assertFalse(messages.single().contains("avertissement-meteo"))
-            assertTrue(messages.single().contains("Fixture Trail"))
+            assertFalse(requireNotNull(messages.single()).contains("avertissement-meteo"))
+            assertTrue(requireNotNull(messages.single()).contains("Fixture Trail"))
             assertEquals(1,app.report(admin,today,today.plusDays(2)).single().planned)
             assertFailsWith<AccessDeniedException>{app.report(first,today,today.plusDays(2))}
             app.cancelHike(organizer,id,"Cancelled by organizer")
