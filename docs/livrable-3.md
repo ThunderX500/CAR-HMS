@@ -56,7 +56,7 @@ flowchart LR
 | Autorisation | Routes fermées par défaut; contrôles d'identité et de rôles côté serveur; vérification de la certification et de l'appartenance des inscriptions. |
 | Confidentialité | DTO publics sans identité des participants, contrôle propriétaire/administrateur, aucune donnée personnelle dans les réponses publiques. TLS requis en production. |
 | Persistance et intégrité | PostgreSQL en Compose, contraintes uniques, transactions et verrou de commande; H2 fichier pour développement. |
-| Indisponibilité des services | Catalogue en cache, météo facultative, outbox SMTP persistante et reprise des livraisons. Sans cache initial, impossible de créer une randonnée sur un sentier non vérifié. |
+| Indisponibilité des services | Catalogue en cache persistant, météo facultative, outbox SMTP persistante et reprise des livraisons. Sans cache initial, impossible de créer une randonnée sur un sentier non vérifié. |
 | Maintenabilité | Interfaces de domaine indépendantes; injection Spring; adaptateurs remplaçables; tests de contrats et d'infrastructure. |
 | Concurrence | SPA avec requêtes asynchrones; les commandes d'écriture sont sérialisées par verrou SQL, ce qui protège les places, les promotions et les invitations. Le débit de mutation est volontairement limité par ce verrou global. |
 | Déploiement | Docker Compose reproduit les dépendances; base sur volume nommé; accès local pour la démonstration. |
@@ -158,3 +158,13 @@ La procédure de démarrage et les comptes sont dans le [README](../README.md). 
 - [CCN, données officielles des sentiers](https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1)
 - [Angular](https://angular.dev/), [Spring Boot](https://spring.io/projects/spring-boot), [Spring Security](https://spring.io/projects/spring-security)
 - [Open-Meteo](https://open-meteo.com/), [Mailpit](https://mailpit.axllent.org/), [Docker Compose](https://docs.docker.com/compose/)
+
+## 9. Fonctionnalité bonus : Carte de randonnée
+
+- Les géométries proviennent des lignes publiées par la CCN. Le port applicatif `TrailGeometryService` renvoie des polylignes en coordonnées géographiques; l'adaptateur NCC et le cache persistant sont indépendants de la carte.
+- La création accepte les deux coordonnées facultatives du rendez-vous. L'objet-valeur `MeetingPoint` valide leur domaine numérique; en l'absence de sélection, le départ du segment est utilisé.
+- `HikeEvent` conserve le rendez-vous, le dépôt JDBC ajoute deux colonnes compatibles avec les anciennes données et les DTO le transmettent à l'interface. Le rappel indique également le rendez-vous.
+- L'adaptateur d'affichage Angular `TrailMap` utilise Leaflet et les tuiles OpenStreetMap avec attribution. Remplacer le fournisseur de fond de carte ne modifie pas les couches domaine/application.
+- Un scénario Cucumber additionnel contrôle les coordonnées de création; le test d'intégration contrôle leur retour après persistance. Les contrats existants ne sont pas supprimés.
+- La sélection et la consultation doivent être montrées dans la vidéo finale. Le tracé dépend des données CCN et les tuiles de fond du service cartographique.
+- [Leaflet](https://leafletjs.com/) et [OpenStreetMap](https://www.openstreetmap.org/copyright).

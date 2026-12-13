@@ -2,12 +2,14 @@ import { bootstrapApplication } from '@angular/platform-browser';
 import { Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { TrailMap } from './trail-map';
 
 type Item = Record<string, any>;
-@Component({selector:'walky-app',standalone:true,imports:[CommonModule,FormsModule],templateUrl:'./app.html'})
+@Component({selector:'walky-app',standalone:true,imports:[CommonModule,FormsModule,TrailMap],templateUrl:'./app.html'})
 class WalkyApp implements OnInit {
   me: Item | null = null; page='browse'; busy=false; message=''; error='';
   hikes:Item[]=[]; selected:Item|null=null; signups:Item[]=[]; trails:Item[]=[]; managed:Item[]=[]; report:Item[]=[];
+  mapPaths:number[][][]=[]; mapCenter:number[]=[45.5,-75.8]; mapMeeting:number[]=[];
   search={trail:'',date:'',difficulty:''};
   credentials={email:'',password:''};
   registration:Item={email:'',password:'',invitationCode:'',firstName:'',lastName:'',phoneNumber:'',homeAddress:'',dateOfBirth:'',emergencyContactName:'',emergencyContactPhone:'',skillLevel:'facile',waiverAccepted:false,legalGuardianName:''};
@@ -33,6 +35,9 @@ class WalkyApp implements OnInit {
   async login(){await this.run(async()=>{await this.api('/auth/login','POST',this.credentials,true);this.me=await this.api('/auth/me');this.credentials.password='';this.go('browse');this.hikes=await this.api('/hikes/open');},'Bienvenue !');}
   async logout(){await this.run(async()=>{await this.api('/auth/logout','POST');this.me=null;this.profile={};this.signups=[];this.managed=[];this.go('browse');this.hikes=await this.api('/hikes/open');},'Vous êtes déconnecté.');}
   async register(){await this.run(async()=>{const data:Item={...this.registration,legalGuardianName:this.registration['legalGuardianName']||null};await this.api('/auth/register','POST',data);this.credentials.email=data.email;this.registration.password='';this.go('login');},'Compte créé. Connectez-vous.');}
+  async showDetails(h:Item){this.selected=h;this.mapPaths=[];this.mapCenter=[h['latitude'],h['longitude']];this.mapMeeting=[h['meetingLatitude'],h['meetingLongitude']];try{this.mapPaths=await this.api('/hikes/'+(h['status']==='OPEN'?'open/':'')+encodeURIComponent(h['id'])+'/geometry');}catch{}}
+  async chooseTrail(name:string){const trail=this.trails.find(t=>t['name']===name);this.mapPaths=[];if(!trail)return;this.mapCenter=[trail['trailheadLatitude'],trail['trailheadLongitude']];this.chooseMeeting(this.mapCenter);try{this.mapPaths=await this.api('/trails/geometry?'+new URLSearchParams({name:trail['name']}));}catch{}}
+  chooseMeeting(point:number[]){this.mapMeeting=point;this.create['meetingLatitude']=point[0];this.create['meetingLongitude']=point[1];}
   async signup(h:Item){await this.run(async()=>{const result=await this.api('/hikes/'+encodeURIComponent(h['id'])+'/signups','POST');this.signups=await this.api('/signups/mine');this.go('signups');this.message=result.status;},'Inscription enregistrée. Consultez votre statut.');}
   async mySignups(){this.go('signups');await this.run(async()=>{this.signups=await this.api('/signups/mine');});}
   async cancelSignup(id:string){await this.run(async()=>{await this.api('/signups/'+encodeURIComponent(id),'DELETE');this.signups=await this.api('/signups/mine');},'Inscription annulée.');}
