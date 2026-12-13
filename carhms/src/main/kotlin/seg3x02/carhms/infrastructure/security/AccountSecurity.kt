@@ -88,7 +88,7 @@ class AccountSecurity {
         http.authorizeHttpRequests { rules ->
             rules.requestMatchers("/api/auth/csrf", "/api/auth/login", "/api/auth/register", "/api/hikes/open", "/api/hikes/open/**").permitAll()
             rules.requestMatchers("/api/admin/**").hasRole("ADMIN")
-            rules.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/hikers/**").authenticated()
+            rules.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/hikers/**", "/api/hikes/**", "/api/trails/**", "/api/signups/**").authenticated()
             // Fail closed: later web adapters must explicitly declare permissions.
             rules.anyRequest().denyAll()
         }
