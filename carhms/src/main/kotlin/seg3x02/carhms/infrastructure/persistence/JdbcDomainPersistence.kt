@@ -114,6 +114,7 @@ class JdbcHikeEventRepository(private val jdbc: JdbcTemplate) : HikeEventReposit
             "organizer_name" to h.organizer.displayName, "title" to h.title.value, "description" to h.description,
             "trail_name" to h.trail.name, "difficulty" to h.trail.difficulty.name, "trailhead" to h.trail.trailhead.description,
             "latitude" to h.trail.trailhead.latitude, "longitude" to h.trail.trailhead.longitude,
+            "meeting_latitude" to h.meetingPoint.latitude, "meeting_longitude" to h.meetingPoint.longitude,
             "hike_date" to h.schedule.date.toString(), "start_time" to h.schedule.startTime.toString(),
             "duration_iso" to h.schedule.expectedDuration.toString(), "deadline" to h.signUpWindow.deadline.toString(),
             "capacity" to h.capacity.capacity, "status" to h.status.name, "cancel_reason" to c?.reason,
@@ -158,7 +159,9 @@ class JdbcHikeEventRepository(private val jdbc: JdbcTemplate) : HikeEventReposit
                 HikeTitle(rs.s("title")), rs.s("description"), TrailSnapshot(rs.s("trail_name"), EventDifficulty.valueOf(rs.s("difficulty")),
                     TrailheadLocation(rs.s("trailhead"), rs.getDouble("latitude"), rs.getDouble("longitude"))),
                 HikeSchedule(day, LocalTime.parse(rs.s("start_time")), Duration.parse(rs.s("duration_iso"))),
-                SignUpWindow(day, rs.date("deadline")), HikeEventCapacity(rs.getInt("capacity")), records.first())
+                SignUpWindow(day, rs.date("deadline")), HikeEventCapacity(rs.getInt("capacity")), records.first(),
+                MeetingPoint((rs.getObject("meeting_latitude") as? Number)?.toDouble() ?: rs.getDouble("latitude"),
+                    (rs.getObject("meeting_longitude") as? Number)?.toDouble() ?: rs.getDouble("longitude")))
             val cancellation = rs.getString("cancel_reason")?.let {
                 CancellationRecord(it, ActorRef(ActorKind.valueOf(rs.s("cancel_actor_kind")), rs.s("cancel_actor_id")), rs.time("cancelled_at"))
             }

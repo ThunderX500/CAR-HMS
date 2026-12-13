@@ -56,10 +56,12 @@ class FullSystemTests {
         val second="second@example.test"
         register(organizer);register(first);register(second)
         identity.certification(admin,organizer,CertificationInput("TEST-CERT",today.minusDays(1),today.plusYears(1),"facile"))
-        val input=CreateInput("Test hike","Test description","Fixture Trail",today.plusDays(1),LocalTime.NOON,60,today,1)
+        val input=CreateInput("Test hike","Test description","Fixture Trail",today.plusDays(1),LocalTime.NOON,60,today,1,45.1,-75.1)
         assertFailsWith<AccessDeniedException>{ app.create(first,input) }
         val id=app.create(organizer,input)
         assertEquals(id,app.available(first).single().id)
+        assertEquals(45.1,app.available(first).single().meetingLatitude)
+        assertEquals(-75.1,app.available(first).single().meetingLongitude)
         assertEquals(id,app.matching(first).single().id)
         val a=app.signUp(first,id)
         val b=app.signUp(second,id)

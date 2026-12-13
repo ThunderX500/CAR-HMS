@@ -266,6 +266,13 @@ data class CancellationRecord(
     }
 }
 
+/** Geographic meeting location chosen by the organizer; independent of map providers. */
+data class MeetingPoint(val latitude: Double, val longitude: Double) {
+    init {
+        require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "Invalid meeting coordinates" }
+    }
+}
+
 @JvmInline
 value class HikeTitle(val value: String) {
     init {

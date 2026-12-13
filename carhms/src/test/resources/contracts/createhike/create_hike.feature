@@ -55,3 +55,13 @@ Feature: Creer une randonnee
     Given un randonneur connecte n'est pas organisateur de randonnee
     When le randonneur tente de creer une randonnee
     Then le systeme refuse la creation
+
+  Scenario: Creation avec point de rencontre choisi sur la carte
+    Given un organisateur de randonnee connecte a une certification valide a la date de la randonnee
+    And son niveau d'organisateur est au moins egal a la difficulte du sentier
+    And le sentier est un sentier de la CCN sur lequel la randonnee est permise
+    And la date de la randonnee se situe dans la saison d'ouverture du sentier
+    And la date limite d'inscription ne precede pas de plus de deux semaines la date de la randonnee
+    When l'organisateur choisit un point de rencontre sur la carte
+    Then le systeme attribue un identifiant unique a la randonnee
+    And les coordonnees du point de rencontre sont conservees

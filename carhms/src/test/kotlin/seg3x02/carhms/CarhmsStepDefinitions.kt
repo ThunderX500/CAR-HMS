@@ -1765,6 +1765,23 @@ class CarhmsStepDefinitions {
         assertEquals(cancellationReason, record.reason)
     }
 
+    @When("l'organisateur choisit un point de rencontre sur la carte")
+    fun organizerChoosesMeetingPoint() {
+        lastResult = capture {
+            commands.createHike(CreateHikeQuery(organizerEmail, "Randonnee $hikeTrailName",
+                "Randonnee guidee sur le sentier $hikeTrailName", hikeTrailName, hikeDate,
+                LocalTime.of(9, 0), Duration.ofHours(4), signUpDeadline, 10, 45.5, -75.8))
+        }
+        createdHikeId = lastResult.getOrNull() as? HikeEventId
+    }
+
+    @Then("les coordonnees du point de rencontre sont conservees")
+    fun meetingCoordinatesAreStored() {
+        lastResult.getOrThrow()
+        assertEquals(45.5, createdHike().meetingPoint.latitude)
+        assertEquals(-75.8, createdHike().meetingPoint.longitude)
+    }
+
     private fun submitCreateHike() {
         hikeCountBefore = hikeEventRepository.count
         lastResult = capture {

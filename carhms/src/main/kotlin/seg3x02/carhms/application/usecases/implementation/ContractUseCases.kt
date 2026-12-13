@@ -71,11 +71,13 @@ class ContractUseCases(
             HikerDifficulty.valueOf(snapshot.difficulty.name), query.date)) {
             "Certification ou niveau d'organisateur invalide"
         }
+        require((query.meetingLatitude == null) == (query.meetingLongitude == null)) { "Point de rencontre incomplet" }
+        val meeting = query.meetingLatitude?.let { MeetingPoint(it, requireNotNull(query.meetingLongitude)) }
         return hikes.createHike(
             OrganizerRef(organizer.id, EventEmail(query.organizerEmail), organizer.name.fullName),
             HikeTitle(query.title), query.description, snapshot,
             HikeSchedule(query.date, query.startTime, query.expectedDuration),
-            SignUpWindow(query.date, query.signUpDeadline), HikeEventCapacity(query.capacity))
+            SignUpWindow(query.date, query.signUpDeadline), HikeEventCapacity(query.capacity), meeting)
     }
 
     override fun registerHiker(query: RegisterHikerQuery): HikerId =
@@ -146,6 +148,7 @@ class ContractUseCases(
             append(" | depart=${hike.schedule.startTime}")
             append(" | sentier=${hike.trail.name}")
             append(" | point de depart=${hike.trail.trailhead.description}")
+            append(" | rendez-vous=${hike.meetingPoint.latitude},${hike.meetingPoint.longitude}")
             if (warning != null) append(" | avertissement-meteo=${warning.name}")
         }
         return hike.activeSignUps.filter { it.status == SignUpStatus.CONFIRMED }

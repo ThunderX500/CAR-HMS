@@ -7,6 +7,7 @@ import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.stereotype.Component
 import seg3x02.carhms.domain.hikeevents.Difficulty
+import seg3x02.carhms.application.services.TrailGeometryService
 import seg3x02.carhms.domain.notifications.NotificationService
 import seg3x02.carhms.domain.trails.*
 import seg3x02.carhms.domain.weather.*
@@ -49,15 +50,22 @@ class OpenMeteoAdapter(@Value("\${walky.weather.url}") private val url: String) 
 
 /** NCC published GIS lines, not invented routes. Unknown access/difficulty/season is excluded. */
 @Component
-class NccCatalogue(@Value("\${walky.ccn.url}") private val url: String) : CcnTrailApi {
+class NccCatalogue(@Value("\${walky.ccn.url}") private val url: String, private val jdbc: JdbcTemplate) : CcnTrailApi, TrailGeometryService {
     private val log = LoggerFactory.getLogger(javaClass)
     @Volatile private var cached = emptyList<Trail>()
     @Volatile private var nextRefresh = 0L
+    private val geometries = java.util.concurrent.ConcurrentHashMap<String,List<List<List<Double>>>>()
     @Synchronized override fun getAllTrails(): List<Trail> {
         if (System.currentTimeMillis() < nextRefresh) return cached
         nextRefresh = System.currentTimeMillis() + 60_000
+        if(cached.isEmpty()) runCatching {
+            val row=jdbc.queryForList("SELECT payload,retrieved_on FROM catalogue_cache WHERE id=1").firstOrNull()
+            if(row!=null) cached=mapper.readTree(row["payload"].toString()).mapNotNull { parse(it, LocalDate.parse(row["retrieved_on"].toString())) }
+        }
         try {
             val result = mutableListOf<Trail>()
+            val raw = mutableListOf<JsonNode>()
+            val retrieved = LocalDate.now()
             var offset = 0
             while (offset < 10000) {
                 val root = fetch(url,mapOf("where" to "HIKING='Y' AND NCC_PRIVATE='N' AND PORTFOLIO LIKE 'Gatineau%'",
@@ -65,16 +73,26 @@ class NccCatalogue(@Value("\${walky.ccn.url}") private val url: String) : CcnTra
                     "orderByFields" to "OBJECTID","resultOffset" to offset.toString(),"resultRecordCount" to "500"))
                 check(!root.has("error") && root.path("features").isArray) { "NCC query failed" }
                 val features = root.path("features")
-                features.forEach { feature -> parse(feature)?.let(result::add) }
+                features.forEach { feature -> parse(feature,retrieved)?.let { result.add(it); raw.add(feature) } }
                 if (!root.path("exceededTransferLimit").asBoolean() || features.size() == 0) break
                 offset += features.size()
             }
-            if (result.isNotEmpty()) { cached = result.distinctBy { it.name.normalized }; nextRefresh = System.currentTimeMillis() + 3600_000 }
+            if (result.isNotEmpty()) {
+                cached = result.distinctBy { it.name.normalized }
+                nextRefresh = System.currentTimeMillis() + 3600_000
+                val payload=mapper.writeValueAsString(raw)
+                if(jdbc.update("UPDATE catalogue_cache SET payload=?,retrieved_on=? WHERE id=1",payload,retrieved.toString())==0)
+                    jdbc.update("INSERT INTO catalogue_cache(id,payload,retrieved_on) VALUES (1,?,?)",payload,retrieved.toString())
+            }
         } catch (e: Exception) { log.warn("NCC unavailable; retaining last successful catalogue") }
         return cached
     }
     override fun getTrailByName(name: TrailName): Trail? = getAllTrails().firstOrNull { it.name.isSameAs(name) }
-    private fun parse(feature: JsonNode): Trail? = runCatching {
+    override fun geometry(trailName: String): List<List<List<Double>>> {
+        getAllTrails()
+        return geometries[TrailName(trailName).normalized] ?: emptyList()
+    }
+    private fun parse(feature: JsonNode, retrieved: LocalDate): Trail? = runCatching {
         val a = feature.path("attributes")
         fun attr(k:String) = a.path(k).asText("").trim()
         val id = attr("OBJECTID")
@@ -108,11 +126,19 @@ class NccCatalogue(@Value("\${walky.ccn.url}") private val url: String) : CcnTra
             attr("SURFACE").contains("boardwalk",true) -> TrailSurface.BOARDWALK
             else -> TrailSurface.NATURAL
         }
-        Trail(TrailName((name.take(95)+" · NCC "+id).take(120)),TrailType.FOOTPATH,surface,difficulty,season,
+        val trailName=TrailName((name.take(95)+" · NCC "+id).take(120))
+        geometries[trailName.normalized]=(0 until paths.size()).map { i ->
+            val path=paths.path(i)
+            (0 until path.size()).map { j ->
+                val coordinate=path.path(j)
+                listOf(coordinate.path(1).asDouble(),coordinate.path(0).asDouble())
+            }
+        }
+        Trail(trailName,TrailType.FOOTPATH,surface,difficulty,season,
             TrailLocation(TrailSector("Gatineau Park"),TrailZone(attr("SECTOR").ifBlank{"Parc de la Gatineau"})),
             if(attr("PARKING")=="Y") ParkingAvailability.AVAILABLE else ParkingAvailability.NONE,
             TrailRoute(km,0,false),TrailheadLocation("Extrémité du segment CCN "+id,first.path(1).asDouble(),first.path(0).asDouble()),
-            HikingPermission.PERMITTED,CcnPublication("NCC Paths and Trails, segment "+id,LocalDate.of(2021,1,1)))
+            HikingPermission.PERMITTED,CcnPublication("NCC Paths and Trails, segment "+id+" (date de consultation)",retrieved))
     }.getOrNull()
 }
 

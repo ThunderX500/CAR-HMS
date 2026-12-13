@@ -194,7 +194,7 @@ Le code `WALKY-DEMO-INVITE` est réservé à `newmember@example.test` et ne fonc
 
 ### Services externes et configuration
 
-- Catalogue : [CCN — Paths and Trails](https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1). Les segments géographiques réels sont filtrés selon la permission de randonnée et la difficulté connue. Si l'appel échoue, le dernier catalogue disponible est conservé; sans données déjà reçues, la création est indisponible, mais les randonnées stockées restent consultables.
+- Catalogue : [CCN — Paths and Trails](https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1). Les segments géographiques réels sont filtrés selon la permission de randonnée et la difficulté connue. Si l'appel échoue, le dernier catalogue disponible est conservé en base; sans données déjà reçues, la création est indisponible, mais les randonnées stockées restent consultables.
 - Météo : Open-Meteo, configurable par `WALKY_WEATHER_URL`. Les échecs n'empêchent pas un rappel.
 - Courriel : SMTP avec Mailpit dans la configuration locale; pour envoyer à un fournisseur réel, configurer l'hôte, le port, l'identifiant, le mot de passe, TLS et l'adresse d'expédition. Les domaines example.test sont réservés aux tests.
 - Pour un déploiement réel, désactiver `WALKY_DEMO_ENABLED`, choisir des secrets uniques, utiliser HTTPS et `WALKY_SECURE_COOKIE=true`; configurer un vrai fournisseur SMTP. Les comptes et invitations de démo ne doivent pas être réutilisés.
@@ -209,3 +209,7 @@ cd ../frontend && npm install && npm run build
 Le workflow GitHub Actions vérifie les contrats Cucumber, les tests de persistance/sécurité, un scénario complet de randonnée avec panne météo, la compilation Angular et le démarrage Docker avec PostgreSQL. Les tests de catalogue utilisent une fixture explicitement réservée aux tests et ne dépendent pas de la disponibilité de la CCN.
 
 Rapport : [Livrable 3](docs/livrable-3.md).
+
+### Carte (bonus)
+
+À la création, sélectionner un segment CCN puis cliquer sur la carte pour choisir le rendez-vous. Les détails affichent le tracé CCN et le rendez-vous stocké. Leaflet utilise les tuiles OpenStreetMap; un accès Internet est nécessaire pour le fond cartographique.

@@ -38,7 +38,7 @@ jobs:
           skipped = sum(int(r.get("skipped",0)) for r in roots)
           infra = sum("Infrastructure" in c.get("classname","") for c in cases)
           print(f"TEST RESULTS: {tests} executed, {failed} failures, {skipped} skipped; {infra} infrastructure")
-          assert tests >= 83 and infra >= 5 and failed == 0 and skipped == 0
+          assert tests >= 86 and infra >= 5 and failed == 0 and skipped == 0
           PY
       - uses: actions/upload-artifact@v4
         if: always()

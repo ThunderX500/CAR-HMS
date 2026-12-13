@@ -57,3 +57,9 @@ CREATE TABLE IF NOT EXISTS reminder_sent (
  hike_id VARCHAR(100) NOT NULL REFERENCES hikes(id), reminder_date VARCHAR(40) NOT NULL,
  PRIMARY KEY(hike_id,reminder_date)
 );
+
+ALTER TABLE hikes ADD COLUMN IF NOT EXISTS meeting_latitude DOUBLE PRECISION;
+ALTER TABLE hikes ADD COLUMN IF NOT EXISTS meeting_longitude DOUBLE PRECISION;
+CREATE TABLE IF NOT EXISTS catalogue_cache (
+ id INTEGER PRIMARY KEY, payload TEXT NOT NULL, retrieved_on VARCHAR(40) NOT NULL
+);

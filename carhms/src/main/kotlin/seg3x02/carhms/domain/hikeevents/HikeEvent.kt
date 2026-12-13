@@ -14,6 +14,7 @@ class HikeEvent(
     val signUpWindow: SignUpWindow,
     val capacity: HikeEventCapacity,
     creation: StatusChangeRecord,
+    meeting: MeetingPoint = MeetingPoint(trail.trailhead.latitude, trail.trailhead.longitude),
 ) {
     private val history = mutableListOf<StatusChangeRecord>()
     private val signUps = mutableListOf<SignUp>()
@@ -26,6 +27,14 @@ class HikeEvent(
             "Sign-up window must refer to the hike date"
         }
         history.add(creation)
+    }
+
+    var meetingPoint: MeetingPoint = meeting
+        private set
+
+    internal fun chooseMeetingPoint(point: MeetingPoint) {
+        check(history.size == 1 && signUps.isEmpty()) { "Meeting point is chosen at creation" }
+        meetingPoint = point
     }
 
     val status: HikeStatus

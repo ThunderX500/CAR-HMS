@@ -15,4 +15,6 @@ data class CreateHikeQuery(
     val expectedDuration: Duration,
     val signUpDeadline: LocalDate,
     val capacity: Int,
+    val meetingLatitude: Double? = null,
+    val meetingLongitude: Double? = null,
 )
