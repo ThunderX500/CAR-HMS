@@ -8,7 +8,8 @@ import java.time.LocalDate
 @RestController
 @RequestMapping("/api")
 class HikeController(private val app:HikeApplicationService) {
-    @GetMapping("/trails") fun trails()=app.catalogue()
+    @GetMapping("/trails",params=["!name"]) fun trails()=app.catalogue()
+    @GetMapping("/trails",params=["name"]) fun trailByName(@RequestParam name:String)=app.trailByName(name)
     @GetMapping("/trails/geometry") fun trailGeometry(@RequestParam name:String)=app.trailGeometry(name)
     @GetMapping("/hikes/open/{id}/geometry") fun openGeometry(@PathVariable id:String)=app.openGeometry(id)
     @GetMapping("/hikes/{id}/geometry") fun hikeGeometry(actor:Principal,@PathVariable id:String)=app.hikeGeometry(actor.name,id)

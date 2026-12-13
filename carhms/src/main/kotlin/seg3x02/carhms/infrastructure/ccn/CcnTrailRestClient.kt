@@ -15,7 +15,7 @@ class CcnTrailRestClient(private val restClient: RestClient, private val baseUrl
         while (true) {
             val uri = UriComponentsBuilder.fromUriString(baseUrl.trimEnd('/').let { if (it.endsWith("/query")) it else "$it/query" })
                 .queryParam("where", "HIKING='Y' AND NCC_PRIVATE='N' AND PORTFOLIO LIKE 'Gatineau%'")
-                .queryParam("outFields", CcnAttributes.OUT_FIELDS)
+                .queryParam("outFields", "*")
                 .queryParam("returnGeometry", true).queryParam("outSR", 4326).queryParam("geometryPrecision", 5)
                 .queryParam("orderByFields", "OBJECTID").queryParam("resultOffset", offset)
                 .queryParam("resultRecordCount", maxRecords).queryParam("returnExceededLimitFeatures", true)

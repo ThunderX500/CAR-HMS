@@ -6,140 +6,99 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.mail.SimpleMailMessage
 import org.springframework.mail.javamail.JavaMailSender
 import org.springframework.stereotype.Component
-import seg3x02.carhms.domain.hikeevents.Difficulty
 import seg3x02.carhms.application.services.TrailGeometryService
+import seg3x02.carhms.config.RestClientConfig
 import seg3x02.carhms.domain.notifications.NotificationService
 import seg3x02.carhms.domain.trails.*
 import seg3x02.carhms.domain.weather.*
-import tools.jackson.databind.JsonNode
-import tools.jackson.databind.json.JsonMapper
-import java.net.URI
-import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.time.Duration
+import seg3x02.carhms.infrastructure.ccn.*
+import seg3x02.carhms.infrastructure.weather.OpenMeteoWeatherService
+import seg3x02.carhms.infrastructure.notifications.NotificationSubjects
 import java.time.LocalDate
 import java.util.UUID
-import kotlin.math.*
 
-private val mapper = JsonMapper.builder().build()
-private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
-private fun fetch(url: String, params: Map<String,String>): JsonNode {
-    val query = params.entries.joinToString("&") { (k,v) -> k + "=" + URLEncoder.encode(v, Charsets.UTF_8) }
-    val response = http.send(HttpRequest.newBuilder(URI.create(url + "?" + query))
-        .timeout(Duration.ofSeconds(8)).GET().build(), HttpResponse.BodyHandlers.ofString())
-    check(response.statusCode() in 200..299) { "External service unavailable" }
-    return mapper.readTree(response.body())
-}
-
+/** Single weather bean: teammate's Open-Meteo client plus existing controlled failure switch. */
 @Component
-class OpenMeteoAdapter(@Value("\${walky.weather.url}") private val url: String) : WeatherService {
+class OpenMeteoAdapter(@Value("\${walky.weather.url}") url: String) : WeatherService {
+    private val provider = OpenMeteoWeatherService(RestClientConfig.boundedRestClient(), url)
     @Volatile var simulateFailure = false
     override fun forecastAt(location: TrailheadLocation, date: LocalDate): Forecast {
         check(!simulateFailure) { "Weather unavailable (demonstration)" }
-        val json = fetch(url,mapOf("latitude" to location.latitude.toString(),"longitude" to location.longitude.toString(),
-            "daily" to "rain_sum,snowfall_sum","timezone" to "America/Toronto","start_date" to date.toString(),"end_date" to date.toString()))
-        val daily = json.path("daily")
-        val rain = daily.path("rain_sum").path(0)
-        val snow = daily.path("snowfall_sum").path(0)
-        check(rain.isNumber && snow.isNumber) { "Weather response incomplete" }
-        return when { snow.asDouble() > 0 -> Forecast.SNOW; rain.asDouble() > 0 -> Forecast.RAIN; else -> Forecast.CLEAR }
+        return provider.forecastAt(location, date)
     }
 }
 
-/** NCC published GIS lines, not invented routes. Unknown access/difficulty/season is excluded. */
+/** Single catalogue bean: teammate's typed client and mapper, with durable cache and bonus geometry. */
 @Component
-class NccCatalogue(@Value("\${walky.ccn.url}") private val url: String, private val jdbc: JdbcTemplate) : CcnTrailApi, TrailGeometryService {
+class NccCatalogue(@Value("\${walky.ccn.url}") url: String, private val jdbc: JdbcTemplate) : CcnTrailApi, TrailGeometryService {
+    private val client = CcnTrailRestClient(RestClientConfig.boundedRestClient(), url)
     private val log = LoggerFactory.getLogger(javaClass)
-    @Volatile private var cached = emptyList<Trail>()
+    private data class Catalogue(val trails: List<Trail>, val aliases: Map<String,Trail>, val geometries: Map<String,List<List<List<Double>>>>)
+    @Volatile private var cached = Catalogue(emptyList(),emptyMap(),emptyMap())
     @Volatile private var nextRefresh = 0L
-    private val geometries = java.util.concurrent.ConcurrentHashMap<String,List<List<List<Double>>>>()
+
     @Synchronized override fun getAllTrails(): List<Trail> {
-        if (System.currentTimeMillis() < nextRefresh) return cached
+        if(System.currentTimeMillis() < nextRefresh) return cached.trails
         nextRefresh = System.currentTimeMillis() + 60_000
-        if(cached.isEmpty()) runCatching {
-            val row=jdbc.queryForList("SELECT payload,retrieved_on FROM catalogue_cache WHERE id=1").firstOrNull()
-            if(row!=null) cached=mapper.readTree(row["payload"].toString()).mapNotNull { parse(it, LocalDate.parse(row["retrieved_on"].toString())) }
-        }
+        if(cached.trails.isEmpty()) runCatching {
+            val row = jdbc.queryForList("SELECT payload,retrieved_on FROM catalogue_cache WHERE id=1").firstOrNull()
+            if(row != null) cached = assemble(client.decode(row["payload"].toString()),LocalDate.parse(row["retrieved_on"].toString()))
+        }.onFailure { log.warn("Unable to reload cached CCN data") }
         try {
-            val result = mutableListOf<Trail>()
-            val raw = mutableListOf<JsonNode>()
-            val retrieved = LocalDate.now()
-            var offset = 0
-            while (offset < 10000) {
-                val root = fetch(url,mapOf("where" to "HIKING='Y' AND NCC_PRIVATE='N' AND PORTFOLIO LIKE 'Gatineau%'",
-                    "outFields" to "*","returnGeometry" to "true","outSR" to "4326","f" to "json",
-                    "orderByFields" to "OBJECTID","resultOffset" to offset.toString(),"resultRecordCount" to "500"))
-                check(!root.has("error") && root.path("features").isArray) { "NCC query failed" }
-                val features = root.path("features")
-                features.forEach { feature -> parse(feature,retrieved)?.let { result.add(it); raw.add(feature) } }
-                if (!root.path("exceededTransferLimit").asBoolean() || features.size() == 0) break
-                offset += features.size()
-            }
-            if (result.isNotEmpty()) {
-                cached = result.distinctBy { it.name.normalized }
+            val raw = client.fetchFeatures()
+            val date = LocalDate.now()
+            val fresh = assemble(raw,date)
+            if(fresh.trails.isNotEmpty()) {
+                val payload = client.encode(raw)
+                if(jdbc.update("UPDATE catalogue_cache SET payload=?,retrieved_on=? WHERE id=1",payload,date.toString())==0)
+                    jdbc.update("INSERT INTO catalogue_cache(id,payload,retrieved_on) VALUES (1,?,?)",payload,date.toString())
+                cached = fresh
                 nextRefresh = System.currentTimeMillis() + 3600_000
-                val payload=mapper.writeValueAsString(raw)
-                if(jdbc.update("UPDATE catalogue_cache SET payload=?,retrieved_on=? WHERE id=1",payload,retrieved.toString())==0)
-                    jdbc.update("INSERT INTO catalogue_cache(id,payload,retrieved_on) VALUES (1,?,?)",payload,retrieved.toString())
             }
-        } catch (e: Exception) { log.warn("NCC unavailable; retaining last successful catalogue") }
-        return cached
+        } catch(e: Exception) { log.warn("NCC unavailable; retaining last successful catalogue") }
+        return cached.trails
     }
-    override fun getTrailByName(name: TrailName): Trail? = getAllTrails().firstOrNull { it.name.isSameAs(name) }
+    override fun getTrailByName(name: TrailName): Trail? {
+        getAllTrails()
+        val snapshot = cached
+        return snapshot.trails.firstOrNull { it.name.isSameAs(name) } ?: snapshot.aliases[name.normalized]
+    }
     override fun geometry(trailName: String): List<List<List<Double>>> {
         getAllTrails()
-        return geometries[TrailName(trailName).normalized] ?: emptyList()
+        return cached.geometries[TrailName(trailName).normalized] ?: emptyList()
     }
-    private fun parse(feature: JsonNode, retrieved: LocalDate): Trail? = runCatching {
-        val a = feature.path("attributes")
-        fun attr(k:String) = a.path(k).asText("").trim()
-        val id = attr("OBJECTID")
-        val name = listOf(attr("TRAIL_NAME_FR"),attr("TRAIL_NAME"),attr("TRAIL_NUMB"))
-            .firstOrNull { it.isNotBlank() && !it.equals("N/A",true) } ?: return null
-        val difficulty = when {
-            attr("DIFFICULTY").startsWith("Easy",true) -> Difficulty.EASY
-            attr("DIFFICULTY").startsWith("Moderate",true) || attr("DIFFICULTY").startsWith("Intermediate",true) -> Difficulty.MODERATE
-            attr("DIFFICULTY").startsWith("Difficult",true) -> Difficulty.DIFFICULT
-            else -> return null
-        }
-        val season = when {
-            attr("SEASON").startsWith("Year-Round",true) -> OpeningSeason.YEAR_ROUND
-            attr("SEASON").startsWith("Summer",true) -> OpeningSeason.of(5,1,11,15)
-            else -> return null
-        }
-        val paths = feature.path("geometry").path("paths")
-        val first = paths.path(0).path(0)
-        check(first.isArray && first.size() >= 2)
-        var km = 0.0
-        paths.forEach { path -> for(i in 1 until path.size()) {
-            val a1=path.path(i-1); val b1=path.path(i)
-            val dlat=Math.toRadians(b1.path(1).asDouble()-a1.path(1).asDouble())
-            val dlon=Math.toRadians(b1.path(0).asDouble()-a1.path(0).asDouble())
-            val h=sin(dlat/2).pow(2)+cos(Math.toRadians(a1.path(1).asDouble()))*cos(Math.toRadians(b1.path(1).asDouble()))*sin(dlon/2).pow(2)
-            km += 6371*2*asin(sqrt(h.coerceIn(0.0,1.0)))
-        } }
-        val surface = when {
-            attr("SURFACE").contains("asphalt",true) -> TrailSurface.ASPHALT
-            attr("SURFACE").contains("gravel",true) -> TrailSurface.GRAVEL
-            attr("SURFACE").contains("boardwalk",true) -> TrailSurface.BOARDWALK
-            else -> TrailSurface.NATURAL
-        }
-        val trailName=TrailName((name.take(95)+" · NCC "+id).take(120))
-        geometries[trailName.normalized]=(0 until paths.size()).map { i ->
-            val path=paths.path(i)
-            (0 until path.size()).map { j ->
-                val coordinate=path.path(j)
-                listOf(coordinate.path(1).asDouble(),coordinate.path(0).asDouble())
+    private fun route(features: List<CcnFeature>): List<List<List<Double>>> =
+        features.flatMap { it.geometry?.paths.orEmpty() }
+            .filter { path -> path.size>=2 && path.all { it.size>=2 && it[0] in -180.0..180.0 && it[1] in -90.0..90.0 } }
+            .map { path -> path.map { listOf(it[1],it[0]) } }
+
+    private fun assemble(raw: List<CcnFeature>, date: LocalDate): Catalogue {
+        val features = raw.filter(CcnTrailFeatureMapper::eligible)
+        val groups = features.groupBy { it.attributes.trailName!!.trim().lowercase() }
+        val grouped = CcnTrailFeatureMapper.toTrails(features,date)
+        val aliases = mutableMapOf<String,Trail>()
+        val geometries = mutableMapOf<String,List<List<List<Double>>>>()
+        val catalogue = grouped.toMutableList()
+        grouped.forEach { trail -> geometries[trail.name.normalized] = route(groups[trail.name.normalized].orEmpty()) }
+        // Preserve previously stored segment identifiers, even when the catalogue now groups named trails.
+        features.forEach { feature ->
+            val a = feature.attributes
+            val segment = CcnTrailFeatureMapper.toTrails(listOf(feature),date).singleOrNull() ?: return@forEach
+            val id = a.objectId ?: return@forEach
+            val names = listOfNotNull(a.trailNameFr,a.trailName,a.trailNumber).filter { it.isNotBlank() && !it.equals("N/A",true) }
+            names.forEach { label ->
+                val legacy = TrailName((label.trim().take(95)+" · NCC "+id).take(120))
+                val alias = Trail(legacy,segment.type,segment.surface,segment.difficulty,segment.openingSeason,
+                    segment.location,segment.parking,segment.route,segment.trailhead,segment.hikingPermission,segment.publication)
+                aliases[legacy.normalized] = alias
+                geometries[legacy.normalized] = route(listOf(feature))
+                // Mixed seasons: expose eligible individual segments instead of a misleading grouped route.
+                if(grouped.none { it.name.normalized==segment.name.normalized } && label==a.trailName)
+                    catalogue.add(alias)
             }
         }
-        Trail(trailName,TrailType.FOOTPATH,surface,difficulty,season,
-            TrailLocation(TrailSector("Gatineau Park"),TrailZone(attr("SECTOR").ifBlank{"Parc de la Gatineau"})),
-            if(attr("PARKING")=="Y") ParkingAvailability.AVAILABLE else ParkingAvailability.NONE,
-            TrailRoute(km,0,false),TrailheadLocation("Extrémité du segment CCN "+id,first.path(1).asDouble(),first.path(0).asDouble()),
-            HikingPermission.PERMITTED,CcnPublication("NCC Paths and Trails, segment "+id+" (date de consultation)",retrieved))
-    }.getOrNull()
+        return Catalogue(catalogue.distinctBy { it.name.normalized },aliases,geometries)
+    }
 }
 
 /** Transactional outbox: no network request during a business mutation. */
@@ -158,8 +117,8 @@ class SmtpOutbox(private val jdbc: JdbcTemplate, private val mail: JavaMailSende
             val id=row["id"].toString()
             try {
                 mail.send(SimpleMailMessage().apply {
-                    setFrom(from); setTo(row["recipient"].toString()); subject="Walky — "+row["kind"]
-                    text=row["body"].toString().ifBlank { "Votre inscription Walky : "+row["kind"] }
+                    setFrom(from); setTo(row["recipient"].toString()); subject="Walky — "+NotificationSubjects.forKind(row["kind"].toString())
+                    text=row["body"].toString().ifBlank { NotificationSubjects.forKind(row["kind"].toString()) }
                 })
                 jdbc.update("UPDATE notification_outbox SET sent=TRUE WHERE id=?",id); count++
             } catch(e: Exception) {
