@@ -63,6 +63,10 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
         return record
     }
 
+    /** All aggregates, for authenticated management, reporting and infrastructure jobs. */
+    fun listAllHikes(): List<HikeEvent> =
+        HikeStatus.entries.flatMap(repository::findByStatus).sortedBy { it.schedule.startDateTime }
+
     fun listOpenHikes(): List<HikeEvent> =
         repository.findByStatus(HikeStatus.OPEN).sortedBy { it.schedule.startDateTime }
 

@@ -48,3 +48,12 @@ CREATE TABLE IF NOT EXISTS accounts (
  email VARCHAR(320) PRIMARY KEY, password_hash VARCHAR(100) NOT NULL,
  account_role VARCHAR(20) NOT NULL CHECK(account_role IN ('ADMIN','HIKER'))
 );
+
+CREATE TABLE IF NOT EXISTS notification_outbox (
+ id VARCHAR(100) PRIMARY KEY, recipient VARCHAR(320) NOT NULL, kind VARCHAR(40) NOT NULL,
+ body TEXT NOT NULL, sent BOOLEAN NOT NULL DEFAULT FALSE, attempts INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS reminder_sent (
+ hike_id VARCHAR(100) NOT NULL REFERENCES hikes(id), reminder_date VARCHAR(40) NOT NULL,
+ PRIMARY KEY(hike_id,reminder_date)
+);

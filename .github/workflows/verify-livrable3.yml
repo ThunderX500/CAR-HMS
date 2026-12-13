@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - 'carhms/**'
+      - 'frontend/**'
+      - 'compose.yaml'
+      - 'docs/livrable-3.md'
       - '.github/workflows/verify-livrable3.yml'
   workflow_dispatch:
 permissions:
@@ -35,7 +38,7 @@ jobs:
           skipped = sum(int(r.get("skipped",0)) for r in roots)
           infra = sum("Infrastructure" in c.get("classname","") for c in cases)
           print(f"TEST RESULTS: {tests} executed, {failed} failures, {skipped} skipped; {infra} infrastructure")
-          assert tests >= 82 and infra >= 5 and failed == 0 and skipped == 0
+          assert tests >= 83 and infra >= 5 and failed == 0 and skipped == 0
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -45,3 +48,54 @@ jobs:
             carhms/build/reports/tests/test/
             carhms/build/test-results/test/
           if-no-files-found: warn
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: frontend
+        run: npm install --no-audit --no-fund && npm run build
+      - run: docker compose config --quiet
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start complete application
+        run: docker compose up -d --build
+      - name: Check Angular and PostgreSQL-backed API
+        run: |
+          python3 - <<'PY'
+          import time, urllib.request, urllib.parse, http.cookiejar, json
+          base='http://localhost:8080'
+          client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          for i in range(90):
+              try:
+                  assert b'walky-app' in client.open(base,timeout=4).read()
+                  assert isinstance(json.load(client.open(base+'/api/hikes/open',timeout=4)),list)
+                  break
+              except Exception:
+                  time.sleep(2)
+          else: raise RuntimeError('Application unavailable')
+          def post(path,data=None,form=False):
+              token=json.load(client.open(base+'/api/auth/csrf'))
+              headers={token['headerName']:token['token']}
+              if data is not None:
+                  headers['Content-Type']='application/x-www-form-urlencoded' if form else 'application/json'
+                  data=(urllib.parse.urlencode(data) if form else json.dumps(data)).encode()
+              return client.open(urllib.request.Request(base+path,data=data,headers=headers,method='POST'))
+          assert post('/api/auth/login',{'email':'admin@example.test','password':'WalkyAdminDemo2026!'},True).status==204
+          assert 'ADMIN' in json.load(client.open(base+'/api/auth/me'))['roles']
+          assert post('/api/auth/logout').status==204
+          assert post('/api/auth/login',{'email':'organizer@example.test','password':'WalkyDemo2026!'},True).status==204
+          assert 'ORGANIZER' in json.load(client.open(base+'/api/auth/me'))['roles']
+          print('COMPOSE SMOKE PASSED: Angular, PostgreSQL, login/logout and organizer role')
+          PY
+      - if: always()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v

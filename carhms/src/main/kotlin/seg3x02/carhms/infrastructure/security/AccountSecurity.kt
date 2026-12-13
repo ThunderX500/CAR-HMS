@@ -88,7 +88,7 @@ class AccountSecurity {
         http.authorizeHttpRequests { rules ->
             rules.requestMatchers("/api/auth/csrf", "/api/auth/login", "/api/auth/register", "/api/hikes/open", "/api/hikes/open/**").permitAll()
             rules.requestMatchers("/api/admin/**").hasRole("ADMIN")
-            rules.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/hikers/**").authenticated()
+            rules.requestMatchers("/api/auth/me", "/api/auth/logout", "/api/hikers/**", "/api/hikes/**", "/api/trails/**", "/api/signups/**").authenticated()
             // Fail closed: later web adapters must explicitly declare permissions.
             rules.anyRequest().denyAll()
         }
@@ -112,7 +112,9 @@ class AccountSecurity {
 
     @Bean fun profileCommands(hikers: HikerFacade, roles: AccountRoles): ProfileCommands = ProfileCommands(hikers, roles)
     @Bean fun openHikeQueries(hikes: HikeEventsFacade): OpenHikeQueries = OpenHikeQueries(hikes)
-    @Bean fun adminBootstrap(accounts: JdbcAccountRepository, encoder: PasswordEncoder, tx: CommandTransaction,
+    @Bean
+    @org.springframework.core.annotation.Order(0)
+    fun adminBootstrap(accounts: JdbcAccountRepository, encoder: PasswordEncoder, tx: CommandTransaction,
         @Value("\${walky.admin.email:}") email: String,
         @Value("\${walky.admin.password:}") password: String): ApplicationRunner = ApplicationRunner {
         if (email.isNotBlank() || password.isNotBlank()) {
