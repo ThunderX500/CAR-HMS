@@ -21,6 +21,7 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
         schedule: HikeSchedule,
         signUpWindow: SignUpWindow,
         capacity: HikeEventCapacity,
+        meetingPoint: MeetingPoint? = null,
     ): HikeEventId {
         val hikeEvent = factory.createHike(
             organizer,
@@ -31,6 +32,7 @@ class HikeEventsFacade(private val factory: HikeEventsFactory,
             signUpWindow,
             capacity,
         )
+        meetingPoint?.let(hikeEvent::chooseMeetingPoint)
         repository.save(hikeEvent)
         emitStatus(hikeEvent, 0)
         return hikeEvent.id
