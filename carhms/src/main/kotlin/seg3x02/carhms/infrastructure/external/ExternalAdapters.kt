@@ -127,7 +127,13 @@ class NccCatalogue(@Value("\${walky.ccn.url}") private val url: String, private 
             else -> TrailSurface.NATURAL
         }
         val trailName=TrailName((name.take(95)+" · NCC "+id).take(120))
-        geometries[trailName.normalized]=paths.map { path -> path.map { coordinate -> listOf(coordinate.path(1).asDouble(),coordinate.path(0).asDouble()) } }
+        geometries[trailName.normalized]=(0 until paths.size()).map { i ->
+            val path=paths.path(i)
+            (0 until path.size()).map { j ->
+                val coordinate=path.path(j)
+                listOf(coordinate.path(1).asDouble(),coordinate.path(0).asDouble())
+            }
+        }
         Trail(trailName,TrailType.FOOTPATH,surface,difficulty,season,
             TrailLocation(TrailSector("Gatineau Park"),TrailZone(attr("SECTOR").ifBlank{"Parc de la Gatineau"})),
             if(attr("PARKING")=="Y") ParkingAvailability.AVAILABLE else ParkingAvailability.NONE,
