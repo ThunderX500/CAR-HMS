@@ -1,0 +1,160 @@
+# Walky — CAR-HMS
+## Livrable 3 : Infrastructure et système complet
+
+**Université d'Ottawa — SEG 3502, automne 2026**  
+Professeur : Kalonji Kalala  
+Groupe 22 — Gregory (ThunderX500, 3004123) et Richard (AndSolofo, 3004321)  
+Date : 12 décembre 2026
+
+## 1. Résumé
+
+Ce document présente aux évaluateurs l'intégration de Walky, de l'interface Angular jusqu'aux données persistantes et aux services externes, ainsi que les choix d'architecture, les scénarios utilisateur et les moyens de vérification.
+
+## 2. Équipe et rôles
+
+| Membre | Travaux du livrable 3 |
+|---|---|
+| Gregory — ThunderX500 | Intégration de l'infrastructure, persistance, sécurité, API, interface Angular et déploiement, avec assistance de ChatGPT. |
+| Richard — AndSolofo | Contributions spécifiques au livrable 3 à confirmer par les membres de l'équipe avant remise. |
+
+La répartition individuelle des heures et contributions n'a pas été confirmée; ce tableau doit être validé par les deux membres. Il ne présente pas d'attribution inventée.
+
+## 3. Hypothèses et modifications
+
+- Les règles métier du livrable 2 et les scénarios Cucumber existants sont conservés. L'accès à l'état persistant et la réhydratation permettent de restaurer l'historique, les inscriptions annulées et les certifications sans rejouer les commandes.
+- Les comptes sont distincts des profils de randonneur. L'adresse courriel authentifiée est normalisée; le rôle organisateur est dérivé d'une certification valide et de l'adhésion active.
+- Le processus automatique est fondé sur le fuseau America/Toronto. Les dates d'échéance et la veille de la randonnée restent les conditions du domaine.
+- La consultation publique exclut les informations personnelles des participants. L'administrateur peut consulter les profils autorisés; les autres utilisateurs ne peuvent consulter ou modifier que leur propre profil.
+- Le rapport regroupe par sentier les randonnées dans une période inclusive, leur nombre terminé/annulé et le nombre d'inscriptions confirmées aux randonnées terminées. Cela mesure les inscriptions, pas la présence physique.
+- Les segments du catalogue CCN sont identifiés par leur identifiant de source. L'accès et la difficulté inconnus sont exclus. La saison estivale est approximée par mai à mi-novembre; les restrictions opérationnelles publiées par la CCN priment. Le modèle de données existant impose certaines valeurs de surface, stationnement, dénivelé et date de publication qui ne sont pas toutes présentes dans la couche GIS : les valeurs par défaut ne doivent pas être interprétées comme des mesures vérifiées.
+- Les utilisateurs de démonstration et les codes de test ne sont pas des comptes réels. Mailpit reçoit les courriels localement; le fournisseur SMTP réel doit être configuré séparément.
+
+## 4. Justification architecturale
+
+### 4.1 Architecture propre
+
+Le domaine ne dépend pas de Spring, JDBC, Angular ou des fournisseurs. Les interfaces de dépôts, fabriques et services sont implémentées par les adaptateurs. L'application orchestre les règles du domaine; les contrôleurs web transmettent les commandes à la frontière applicative sécurisée. Les stubs Cucumber restent dans les sources de test.
+
+```mermaid
+flowchart LR
+  UI[Angular SPA] -->|JSON / HTTP| WEB[Contrôleurs REST]
+  WEB --> APP[Services applicatifs et commandes]
+  APP --> DOMAIN[Façades et agrégats Kotlin]
+  DOMAIN --> PORTS[Interfaces de domaine]
+  JDBC[Adaptateurs JDBC] -. implémente .-> PORTS
+  JDBC --> DB[(PostgreSQL)]
+  EXT[Adaptateurs CCN / météo / SMTP] -. implémente .-> PORTS
+  APP --> PORTS
+  JOB[Planificateur] --> APP
+```
+
+### 4.2 Attributs de qualité
+
+| Attribut | Mécanisme et vérification |
+|---|---|
+| Authentification | Spring Security, BCrypt, sessions expirables, CSRF, invalidation à la déconnexion. |
+| Autorisation | Routes fermées par défaut; contrôles d'identité et de rôles côté serveur; vérification de la certification et de l'appartenance des inscriptions. |
+| Confidentialité | DTO publics sans identité des participants, contrôle propriétaire/administrateur, aucune donnée personnelle dans les réponses publiques. TLS requis en production. |
+| Persistance et intégrité | PostgreSQL en Compose, contraintes uniques, transactions et verrou de commande; H2 fichier pour développement. |
+| Indisponibilité des services | Catalogue en cache, météo facultative, outbox SMTP persistante et reprise des livraisons. Sans cache initial, impossible de créer une randonnée sur un sentier non vérifié. |
+| Maintenabilité | Interfaces de domaine indépendantes; injection Spring; adaptateurs remplaçables; tests de contrats et d'infrastructure. |
+| Concurrence | SPA avec requêtes asynchrones; les commandes d'écriture sont sérialisées par verrou SQL, ce qui protège les places, les promotions et les invitations. Le débit de mutation est volontairement limité par ce verrou global. |
+| Déploiement | Docker Compose reproduit les dépendances; base sur volume nommé; accès local pour la démonstration. |
+
+### 4.3 Diagramme de déploiement
+
+```mermaid
+flowchart LR
+  browser[Navigateur] -->|localhost:8080| nginx["frontend : Nginx + Angular"]
+  nginx -->|/api : HTTP 8080| backend["backend : Kotlin / Spring Boot"]
+  backend -->|JDBC 5432| db[("db : PostgreSQL")]
+  db --- volume[(Volume db-data)]
+  backend -->|SMTP 1025| mail[Mailpit]
+  browser -->|localhost:8025| mail
+  backend -->|HTTPS| ncc[CCN ArcGIS]
+  backend -->|HTTPS| meteo[Open-Meteo]
+```
+
+La SPA est un client riche : les composants et formulaires s'exécutent dans le navigateur; le serveur demeure l'autorité pour les données et autorisations. Le proxy Nginx maintient une même origine pour le frontend et les cookies de session.
+
+## 5. Expérience utilisateur
+
+### 5.1 Maquette filaire
+
+```
++------------------------------------------------------------------+
+| Walky / Club Cairn       Explorer | Mes inscriptions | Connexion |
++------------------------------------------------------------------+
+| EXPLOREZ LE PARC                                                 |
+| Un sentier. De nouvelles rencontres.                             |
++------------------------------------------------------------------+
+| Sentier [____________] Date [_____] Difficulté [v] [Rechercher]  |
++---------------------+---------------------+----------------------+
+| Randonnée A         | Randonnée B         | Randonnée C          |
+| Date · Niveau       | Date · Niveau       | Date · Niveau        |
+| Places restantes    | Places restantes    | Places restantes     |
+| [Détails]           | [Détails]           | [Détails]            |
++---------------------+---------------------+----------------------+
+| Détail : description, organisateur, départ, échéance, capacité  |
+| [S'inscrire]                                                     |
++------------------------------------------------------------------+
+```
+
+Les formulaires s'affichent dans des panneaux avec messages de réussite ou d'erreur. Les options visibles sont adaptées au rôle; cette adaptation n'est pas un remplacement des contrôles serveur.
+
+### 5.2 Storyboards
+
+```mermaid
+flowchart LR
+  A[Accueil public] --> B[Connexion : courriel et mot de passe]
+  B --> C{Identifiants valides ?}
+  C -->|Oui| D[Accueil connecté + menus de rôle]
+  C -->|Non| E[Erreur, formulaire conservé]
+  E --> B
+```
+
+```mermaid
+flowchart LR
+  A[Accueil connecté] --> B[Déconnexion]
+  B --> C[Session invalidée]
+  C --> D[Accueil public, menus privés masqués]
+```
+
+```mermaid
+flowchart LR
+  A[Organisateur connecté] --> B[Créer une randonnée]
+  B --> C[Catalogue CCN, date, durée, échéance, capacité]
+  C --> D{Validation métier}
+  D -->|Acceptée| E[Randonnée créée, gestion des randonnées]
+  D -->|Refusée| F[Erreur, formulaire conservé]
+  F --> C
+```
+
+```mermaid
+flowchart LR
+  A[Randonneur connecté] --> B[Explorer / Détails]
+  B --> C[S'inscrire]
+  C --> D{Validation et places}
+  D -->|Place disponible| E[Inscription confirmée]
+  D -->|Complet| F[Liste d'attente et position]
+  D -->|Refus| G[Message d'erreur]
+  E --> H[Mes inscriptions]
+  F --> H
+```
+
+## 6. Déclaration relative à l'IA générative
+
+ChatGPT (GPT-6.2, OpenAI) a été utilisé pour mettre en œuvre les adaptateurs JDBC, la sécurité, les API, l'interface Angular, les services externes, le planificateur, Docker Compose, les tests et le brouillon de documentation, y compris les maquettes et storyboards du livrable 3. Il lui a été demandé de respecter les règles métier et les contrats existants, de séparer l'infrastructure des règles du domaine et de vérifier les résultats. La vérification repose sur la compilation Kotlin/Angular, les contrats Cucumber, les tests d'intégration et le test de démarrage Docker. Les résultats du workflow doivent être consultés pour la version remise.
+
+## 7. Démonstration
+
+La procédure de démarrage et les comptes sont dans le [README](../README.md). Le [plan de démonstration](demo-livrable-3.md) couvre les opérations obligatoires. **La vidéo finale reste à enregistrer et à téléverser; aucun lien de vidéo n'est revendiqué ici.**
+
+## 8. Références
+
+- Consignes SEG 3502 — Livrable 3 : Infrastructure et système complet.
+- [Domaine et contrats du livrable 2](livrable-2.md)
+- [Exemple Spring MVC du cours](https://github.com/SEG3102-Fall2026/auction-system-spring-mvc)
+- [CCN, données officielles des sentiers](https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1)
+- [Angular](https://angular.dev/), [Spring Boot](https://spring.io/projects/spring-boot), [Spring Security](https://spring.io/projects/spring-security)
+- [Open-Meteo](https://open-meteo.com/), [Mailpit](https://mailpit.axllent.org/), [Docker Compose](https://docs.docker.com/compose/)

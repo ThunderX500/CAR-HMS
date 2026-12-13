@@ -156,3 +156,56 @@ Les commandes de mutation doivent utiliser CommandTransaction pour englober lect
 L'interface Angular, les autres contrôleurs de randonnée, le rapport d'utilisation, les services externes réels, le planificateur et Docker Compose seront intégrés séparément. Cette étape ne constitue pas encore le système complet. Les tests existants sont conservés; les nouveaux tests d'infrastructure peuvent être exécutés avec `./gradlew clean test`.
 
 Assistance IA : ChatGPT (GPT-6.2) a aidé à implémenter les adaptateurs JDBC, les mécanismes de sécurité et les tests d'infrastructure du livrable 3. La vérification doit s'appuyer sur les résultats Gradle et l'examen des sources.
+
+
+## Livrable 3 — démarrage du système complet
+
+### Exécution locale (mode démonstration)
+
+Prérequis : Docker Desktop / Docker Engine avec Compose v2. Depuis la racine :
+
+```bash
+docker compose up --build
+```
+
+- Application Angular : http://localhost:8080
+- Boîte de réception SMTP locale Mailpit : http://localhost:8025
+- API : http://localhost:8080/api
+- PostgreSQL : volume Docker `db-data` (les données survivent à un redémarrage).
+
+Les ports publiés sont liés à l'interface locale. Ne pas exposer ce mode de démonstration sur Internet. Ne jamais utiliser les secrets d'exemple en production.
+
+| Rôle | Courriel de démonstration | Mot de passe local |
+|---|---|---|
+| Administrateur | admin@example.test | WalkyAdminDemo2026! |
+| Organisateur | organizer@example.test | WalkyDemo2026! |
+| Randonneur | hiker@example.test | WalkyDemo2026! |
+| Deuxième randonneur | hiker2@example.test | WalkyDemo2026! |
+
+Le code `WALKY-DEMO-INVITE` est réservé à `newmember@example.test` et ne fonctionne qu'une fois. L'administrateur peut générer de nouvelles invitations. Le mode démonstration préconfigure ces profils et la certification de l'organisateur. Si nécessaire, `docker compose down -v` réinitialise **et efface** la base locale.
+
+### Vérifier les fermetures et rappels sans attendre
+
+1. Connectez-vous comme organisateur. Créez une randonnée pour demain avec une échéance aujourd'hui et une capacité de 1 ou 2. Choisissez un segment CCN autorisé pendant la saison.
+2. Connectez-vous comme randonneur et inscrivez-vous. Pour une liste d'attente, utilisez le second randonneur après avoir rempli les places.
+3. Connectez-vous comme administrateur et sélectionnez **Exécuter les tâches échues**. Les fermetures et rappels respectent les règles du domaine; le bouton lance immédiatement la même routine que le planificateur.
+4. Pour la panne météo, créez une autre randonnée pour demain et une inscription, choisissez **Simuler panne météo**, puis lancez les tâches. Vérifiez le rappel sans avertissement dans Mailpit. Un rappel par randonnée et par date est mis en file; les messages SMTP échoués restent en attente. Le planificateur automatique se déclenche toutes les 60 secondes.
+5. Pour éviter que le planificateur ne ferme la randonnée pendant la préparation, lancez Compose avec `WALKY_JOBS_ENABLED=false` (voir configuration); les actions manuelles restent disponibles.
+
+### Services externes et configuration
+
+- Catalogue : [CCN — Paths and Trails](https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1). Les segments géographiques réels sont filtrés selon la permission de randonnée et la difficulté connue. Si l'appel échoue, le dernier catalogue disponible est conservé; sans données déjà reçues, la création est indisponible, mais les randonnées stockées restent consultables.
+- Météo : Open-Meteo, configurable par `WALKY_WEATHER_URL`. Les échecs n'empêchent pas un rappel.
+- Courriel : SMTP avec Mailpit dans la configuration locale; pour envoyer à un fournisseur réel, configurer l'hôte, le port, l'identifiant, le mot de passe, TLS et l'adresse d'expédition. Les domaines example.test sont réservés aux tests.
+- Pour un déploiement réel, désactiver `WALKY_DEMO_ENABLED`, choisir des secrets uniques, utiliser HTTPS et `WALKY_SECURE_COOKIE=true`; configurer un vrai fournisseur SMTP. Les comptes et invitations de démo ne doivent pas être réutilisés.
+
+### Vérification
+
+```bash
+cd carhms && bash gradlew clean test
+cd ../frontend && npm install && npm run build
+```
+
+Le workflow GitHub Actions vérifie les contrats Cucumber, les tests de persistance/sécurité, un scénario complet de randonnée avec panne météo, la compilation Angular et le démarrage Docker avec PostgreSQL. Les tests de catalogue utilisent une fixture explicitement réservée aux tests et ne dépendent pas de la disponibilité de la CCN.
+
+Rapport : [Livrable 3](docs/livrable-3.md).

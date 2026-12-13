@@ -30,8 +30,16 @@ services:
       WALKY_ADMIN_EMAIL: ${WALKY_ADMIN_EMAIL:-admin@example.test}
       WALKY_ADMIN_PASSWORD: ${WALKY_ADMIN_PASSWORD:-WalkyAdminDemo2026!}
       WALKY_DEMO_ENABLED: ${WALKY_DEMO_ENABLED:-true}
-      WALKY_SMTP_HOST: mail
-      WALKY_SMTP_PORT: 1025
+      WALKY_SMTP_HOST: ${WALKY_SMTP_HOST:-mail}
+      WALKY_SMTP_PORT: ${WALKY_SMTP_PORT:-1025}
+      WALKY_SMTP_USER: ${WALKY_SMTP_USER:-}
+      WALKY_SMTP_PASSWORD: ${WALKY_SMTP_PASSWORD:-}
+      WALKY_SMTP_AUTH: ${WALKY_SMTP_AUTH:-false}
+      WALKY_SMTP_TLS: ${WALKY_SMTP_TLS:-false}
+      WALKY_MAIL_FROM: ${WALKY_MAIL_FROM:-walky@example.test}
+      WALKY_JOBS_ENABLED: ${WALKY_JOBS_ENABLED:-true}
+      WALKY_SECURE_COOKIE: ${WALKY_SECURE_COOKIE:-false}
+      WALKY_CCN_URL: ${WALKY_CCN_URL:-https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1/query}
       WALKY_WEATHER_URL: ${WALKY_WEATHER_URL:-https://api.open-meteo.com/v1/forecast}
   frontend:
     build: ./frontend
