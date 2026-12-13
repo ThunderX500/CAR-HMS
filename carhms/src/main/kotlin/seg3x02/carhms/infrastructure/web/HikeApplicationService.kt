@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.stereotype.Service
 import seg3x02.carhms.application.dtos.queries.*
+import seg3x02.carhms.application.services.TrailGeometryService
 import seg3x02.carhms.application.usecases.implementation.*
 import seg3x02.carhms.domain.hikeevents.*
 import seg3x02.carhms.domain.hikers.HikerFacade
@@ -27,8 +28,15 @@ class CommandWiring {
 @Service
 class HikeApplicationService(private val commands:ContractUseCases,private val hikes:HikeEventsFacade,
     private val trails:TrailApplicationService,private val publicView:OpenHikeQueries,
-    private val roles:AccountRoles,private val tx:CommandTransaction,private val clock:Clock) {
+    private val roles:AccountRoles,private val tx:CommandTransaction,private val clock:Clock,private val geometry:TrailGeometryService) {
     fun catalogue() = trails.getAllTrails()
+    fun trailGeometry(name:String)=geometry.geometry(name)
+    fun openGeometry(id:String)=tx.read { geometry.geometry(publicView.details(id).trail) }
+    fun hikeGeometry(actor:String,id:String)=tx.read {
+        val h=commands.viewHikeDetails(HikeDetailsQuery(id))
+        if(!roles.isAdmin(actor) && h.organizer.email.value!=actor && !("HIKER" in roles.roles(actor) && h.status.acceptsSignUps)) throw AccessDeniedException("Forbidden")
+        geometry.geometry(h.trail.name)
+    }
     fun matching(actor:String)=tx.read { roles.requireHiker(actor); commands.listHikesMatchingSkillLevel(MatchingHikesQuery(actor)).map(publicView::publicView) }
     fun available(actor:String)=tx.read {
         roles.requireHiker(actor)
@@ -42,7 +50,7 @@ class HikeApplicationService(private val commands:ContractUseCases,private val h
         roles.requireOrganizer(actor)
         require(!input.date.isBefore(LocalDate.now(clock)))
         commands.createHike(CreateHikeQuery(actor,input.title,input.description,input.trailName,input.date,input.startTime,
-            Duration.ofMinutes(input.durationMinutes),input.signUpDeadline,input.capacity)).value
+            Duration.ofMinutes(input.durationMinutes),input.signUpDeadline,input.capacity,input.meetingLatitude,input.meetingLongitude)).value
     }
     fun signUp(actor:String,id:String)=tx.write {
         roles.requireHiker(actor)
@@ -80,6 +88,7 @@ class HikeApplicationService(private val commands:ContractUseCases,private val h
     }
 }
 data class CreateInput(val title:String,val description:String,val trailName:String,val date:LocalDate,
-    val startTime:LocalTime,val durationMinutes:Long,val signUpDeadline:LocalDate,val capacity:Int)
+    val startTime:LocalTime,val durationMinutes:Long,val signUpDeadline:LocalDate,val capacity:Int,
+    val meetingLatitude:Double?=null,val meetingLongitude:Double?=null)
 data class SignUpView(val id:String,val hikeId:String,val title:String,val status:String,val position:Int?)
 data class TrailUsage(val trail:String,val planned:Int,val completed:Int,val cancelled:Int,val participants:Int)

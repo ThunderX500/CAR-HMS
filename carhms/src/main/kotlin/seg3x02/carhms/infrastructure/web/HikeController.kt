@@ -9,6 +9,9 @@ import java.time.LocalDate
 @RequestMapping("/api")
 class HikeController(private val app:HikeApplicationService) {
     @GetMapping("/trails") fun trails()=app.catalogue()
+    @GetMapping("/trails/geometry") fun trailGeometry(@RequestParam name:String)=app.trailGeometry(name)
+    @GetMapping("/hikes/open/{id}/geometry") fun openGeometry(@PathVariable id:String)=app.openGeometry(id)
+    @GetMapping("/hikes/{id}/geometry") fun hikeGeometry(actor:Principal,@PathVariable id:String)=app.hikeGeometry(actor.name,id)
     @GetMapping("/hikes/matching") fun matching(actor:Principal)=app.matching(actor.name)
     @GetMapping("/hikes/available") fun available(actor:Principal)=app.available(actor.name)
     @GetMapping("/hikes/managed") fun managed(actor:Principal)=app.managed(actor.name)
