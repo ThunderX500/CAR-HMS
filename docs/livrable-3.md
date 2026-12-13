@@ -15,7 +15,7 @@ Ce document présente aux évaluateurs l'intégration de Walky, de l'interface A
 | Membre | Travaux du livrable 3 |
 |---|---|
 | Gregory — ThunderX500 | Intégration de l'infrastructure, persistance, sécurité, API, interface Angular et déploiement, avec assistance de ChatGPT. |
-| Richard — AndSolofo | Contributions spécifiques au livrable 3 à confirmer par les membres de l'équipe avant remise. |
+| Richard — AndSolofo | Contributions à confirmer par l'équipe; les sources de la branche `livrable3-API` (clients CCN et Open-Meteo, modèles de réponse et mappage) ont été intégrées au système. |
 
 La répartition individuelle des heures et contributions n'a pas été confirmée; ce tableau doit être validé par les deux membres. Il ne présente pas d'attribution inventée.
 
@@ -26,7 +26,7 @@ La répartition individuelle des heures et contributions n'a pas été confirmé
 - Le processus automatique est fondé sur le fuseau America/Toronto. Les dates d'échéance et la veille de la randonnée restent les conditions du domaine.
 - La consultation publique exclut les informations personnelles des participants. L'administrateur peut consulter les profils autorisés; les autres utilisateurs ne peuvent consulter ou modifier que leur propre profil.
 - Le rapport regroupe par sentier les randonnées dans une période inclusive, leur nombre terminé/annulé et le nombre d'inscriptions confirmées aux randonnées terminées. Cela mesure les inscriptions, pas la présence physique.
-- Les segments du catalogue CCN sont identifiés par leur identifiant de source. L'accès et la difficulté inconnus sont exclus. La saison estivale est approximée par mai à mi-novembre; les restrictions opérationnelles publiées par la CCN priment. Le modèle de données existant impose certaines valeurs de surface, stationnement, dénivelé et date de publication qui ne sont pas toutes présentes dans la couche GIS : les valeurs par défaut ne doivent pas être interprétées comme des mesures vérifiées.
+- Le catalogue CCN utilise le client et le mappage de la branche `livrable3-API`. Les segments admissibles sont regroupés par nom de sentier, avec la difficulté maximale du groupe; les anciens identifiants de segment restent consultables. L'accès, la saison et la difficulté inconnus sont exclus. Les saisons estivale (mai à octobre) et hivernale (décembre à mars) sont des hypothèses; les restrictions opérationnelles publiées par la CCN priment. Le modèle de données existant impose certaines valeurs de surface, stationnement, dénivelé et date de publication qui ne sont pas toutes présentes dans la couche GIS : les valeurs par défaut ne doivent pas être interprétées comme des mesures vérifiées.
 - Les utilisateurs de démonstration et les codes de test ne sont pas des comptes réels. Mailpit reçoit les courriels localement; le fournisseur SMTP réel doit être configuré séparément.
 
 ## 4. Justification architecturale
@@ -144,7 +144,7 @@ flowchart LR
 
 ## 6. Déclaration relative à l'IA générative
 
-ChatGPT (GPT-6.2, OpenAI) a été utilisé pour mettre en œuvre les adaptateurs JDBC, la sécurité, les API, l'interface Angular, les services externes, le planificateur, Docker Compose, les tests et le brouillon de documentation, y compris les maquettes et storyboards du livrable 3. Il lui a été demandé de respecter les règles métier et les contrats existants, de séparer l'infrastructure des règles du domaine et de vérifier les résultats. La vérification repose sur la compilation Kotlin/Angular, les contrats Cucumber, les tests d'intégration et le test de démarrage Docker. Les résultats du workflow doivent être consultés pour la version remise.
+ChatGPT (GPT-6.2, OpenAI) a été utilisé pour mettre en œuvre les adaptateurs JDBC, la sécurité, l'intégration des API (y compris la réconciliation de la contribution de la branche `livrable3-API`), l'interface Angular, les services externes, le planificateur, Docker Compose, les tests et le brouillon de documentation, y compris les maquettes et storyboards du livrable 3. Il lui a été demandé de respecter les règles métier et les contrats existants, de séparer l'infrastructure des règles du domaine et de vérifier les résultats. La vérification repose sur la compilation Kotlin/Angular, les contrats Cucumber, les tests d'intégration et le test de démarrage Docker. Les résultats du workflow doivent être consultés pour la version remise.
 
 ## 7. Démonstration
 
@@ -168,3 +168,7 @@ La procédure de démarrage et les comptes sont dans le [README](../README.md). 
 - Un scénario Cucumber additionnel contrôle les coordonnées de création; le test d'intégration contrôle leur retour après persistance. Les contrats existants ne sont pas supprimés.
 - La sélection et la consultation doivent être montrées dans la vidéo finale. Le tracé dépend des données CCN et les tuiles de fond du service cartographique.
 - [Leaflet](https://leafletjs.com/) et [OpenStreetMap](https://www.openstreetmap.org/copyright).
+
+## 10. Intégration des API de la branche livrable3-API
+
+La contribution existante de l'équipe est utilisée directement : `CcnQueryResponse`, `CcnTrailRestClient`, `CcnTrailFeatureMapper`, `OpenMeteoForecastResponse`, `OpenMeteoWeatherService`, `WmoWeatherCodeMapper`, `TrailForecastService` et les libellés `NotificationSubjects`. Les clients sont bornés par des délais réseau. Le client CCN récupère toutes les pages et le cache JDBC conserve les données typées. Le service météo combine les codes WMO et les précipitations, et conserve la simulation de panne du système existant. Les notifications utilisent toujours la file transactionnelle persistante, avec les sujets fournis par la branche API. Les contrôleurs ne créent pas de second service concurrent; les routes de catalogue et prévisions sont protégées par la session. La signature du contrat de création, la sélection de rendez-vous et le modèle de persistance restent inchangés. Les tests HTTP simulés vérifient le comportement des adaptateurs; ils ne garantissent pas la disponibilité des fournisseurs en direct.
