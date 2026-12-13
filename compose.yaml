@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: walky
+      POSTGRES_USER: walky
+      POSTGRES_PASSWORD: ${WALKY_DB_PASSWORD:-walky-local-demo-db}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U walky -d walky"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
+  backend:
+    build: ./carhms
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_started
+    environment:
+      WALKY_DB_URL: jdbc:postgresql://db:5432/walky
+      WALKY_DB_USER: walky
+      WALKY_DB_PASSWORD: ${WALKY_DB_PASSWORD:-walky-local-demo-db}
+      WALKY_ADMIN_EMAIL: ${WALKY_ADMIN_EMAIL:-admin@example.test}
+      WALKY_ADMIN_PASSWORD: ${WALKY_ADMIN_PASSWORD:-WalkyAdminDemo2026!}
+      WALKY_DEMO_ENABLED: ${WALKY_DEMO_ENABLED:-true}
+      WALKY_SMTP_HOST: mail
+      WALKY_SMTP_PORT: 1025
+      WALKY_WEATHER_URL: ${WALKY_WEATHER_URL:-https://api.open-meteo.com/v1/forecast}
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  db-data:
