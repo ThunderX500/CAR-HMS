@@ -54,8 +54,8 @@ class NccCatalogue(@Value("\${walky.ccn.url}") url: String, private val jdbc: Jd
                     jdbc.update("INSERT INTO catalogue_cache(id,payload,retrieved_on) VALUES (1,?,?)",payload,date.toString())
                 cached = fresh
                 nextRefresh = System.currentTimeMillis() + 3600_000
-            }
-        } catch(e: Exception) { log.warn("NCC unavailable; retaining last successful catalogue") }
+            } else { log.warn("CCN returned {} segments but no eligible trails; retaining cache", raw.size) }
+        } catch(e: Exception) { log.warn("NCC unavailable; retaining last successful catalogue: {}", e.message) }
         return cached.trails
     }
     override fun getTrailByName(name: TrailName): Trail? {

@@ -21,10 +21,12 @@ class ExternalAdaptersTests {
         ResourceDatabasePopulator(ClassPathResource("schema.sql")).execute(ds)
         val jdbc=JdbcTemplate(ds)
         // Synthetic provider response for testing the adapter only; not a production route.
-        val response="""{"features":[{"attributes":{"OBJECTID":123,"TRAIL_NAME":"Fixture path","DIFFICULTY":"Easy / Facile","SEASON":"Year-Round / Toute l'année","SURFACE":"Gravel","PARKING":"Y","SECTOR":"Test","HIKING":"Y","NCC_PRIVATE":"N"},"geometry":{"paths":[[[-75.8,45.5],[-75.81,45.51]]]}}],"exceededTransferLimit":false}"""
+        val response="""{"features":[{"attributes":{"OBJECTID":123,"TRAIL_NAME":"Fixture path","DIFFICULTY":"Easy / Facile","SEASON":"Year-Round / Toute l'année","SURFACE":"Gravel","PARKING":"Y","SECTOR":"Test","HIKING":"Y","PORTFOLIO":"Gatineau Park / Parc de la Gatineau"},"geometry":{"paths":[[[-75.8,45.5],[-75.81,45.51]]]}}],"exceededTransferLimit":false}"""
         val server=HttpServer.create(InetSocketAddress("127.0.0.1",0),0)
         server.createContext("/query") { ex ->
-            val bytes=response.toByteArray()
+            val query=java.net.URLDecoder.decode(ex.requestURI.rawQuery, Charsets.UTF_8)
+            val valid = !query.contains("NCC_PRIVATE") && query.contains("HIKING='Y'") && query.contains("PORTFOLIO LIKE 'Gatineau%'") && query.contains("outSR=4326")
+            val bytes=(if(valid) response else """{"error":{"code":400,"message":"Invalid query parameters"}}""").toByteArray()
             ex.sendResponseHeaders(200,bytes.size.toLong())
             ex.responseBody.use { it.write(bytes) }
         }
@@ -45,6 +47,18 @@ class ExternalAdaptersTests {
         val restored=NccCatalogue("http://127.0.0.1:1/query",jdbc)
         assertEquals(name,restored.getAllTrails().single().name.value)
         assertEquals(2,restored.geometry(name).single().size)
+    }
+
+    @Test fun publicCatalogueRejectsNonHikingUnknownSeasonAndOutsidePark() {
+        val a=seg3x02.carhms.infrastructure.ccn.CcnAttributes(objectId=7,trailName="Lauriault",trailType=7,
+            hiking="Y",portfolio="Gatineau Park / Parc de la Gatineau",difficulty="Easy / Facile",season="Year-Round / Toute l’année")
+        val geometry=seg3x02.carhms.infrastructure.ccn.CcnGeometry(listOf(listOf(listOf(-75.8,45.5),listOf(-75.81,45.51))))
+        val feature=seg3x02.carhms.infrastructure.ccn.CcnFeature(a,geometry)
+        val mapper=seg3x02.carhms.infrastructure.ccn.CcnTrailFeatureMapper
+        assertTrue(mapper.eligible(feature))
+        assertFalse(mapper.eligible(feature.copy(attributes=a.copy(hiking="N"))))
+        assertFalse(mapper.eligible(feature.copy(attributes=a.copy(season="Unknown / Inconnu"))))
+        assertFalse(mapper.eligible(feature.copy(attributes=a.copy(portfolio="Greenbelt / Ceinture de verdure"))))
     }
 
     @Test fun teammateWeatherCodesCoverRainSnowAndUnknown() {

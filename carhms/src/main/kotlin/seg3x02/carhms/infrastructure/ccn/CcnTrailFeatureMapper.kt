@@ -28,7 +28,7 @@ object CcnTrailFeatureMapper {
     fun eligible(feature: CcnFeature): Boolean {
         val a = feature.attributes
         return a.trailName.isUsableName() && english(a.hiking) == HIKING_YES &&
-            english(a.privateTrail) == "N" && difficulty(a.difficulty) != null &&
+            english(a.portfolio) == "Gatineau Park" && difficulty(a.difficulty) != null &&
             openingSeason(a.season) != null && feature.geometry?.paths.orEmpty().any { it.size >= 2 && it.all(::validCoordinate) }
     }
 

@@ -14,8 +14,8 @@ class CcnTrailRestClient(private val restClient: RestClient, private val baseUrl
         var offset = 0
         while (true) {
             val uri = UriComponentsBuilder.fromUriString(baseUrl.trimEnd('/').let { if (it.endsWith("/query")) it else "$it/query" })
-                .queryParam("where", "HIKING='Y' AND NCC_PRIVATE='N' AND PORTFOLIO LIKE 'Gatineau%'")
-                .queryParam("outFields", "*")
+                .queryParam("where", "HIKING='Y' AND PORTFOLIO LIKE 'Gatineau%'")
+                .queryParam("outFields", CcnAttributes.OUT_FIELDS)
                 .queryParam("returnGeometry", true).queryParam("outSR", 4326).queryParam("geometryPrecision", 5)
                 .queryParam("orderByFields", "OBJECTID").queryParam("resultOffset", offset)
                 .queryParam("resultRecordCount", maxRecords).queryParam("returnExceededLimitFeatures", true)
@@ -23,7 +23,7 @@ class CcnTrailRestClient(private val restClient: RestClient, private val baseUrl
             val raw = restClient.get().uri(uri).retrieve().body(String::class.java)
                 ?: throw RestClientException("Empty CCN response")
             val response = mapper.readValue(raw, CcnQueryResponse::class.java)
-            response.error?.let { throw RestClientException("CCN query rejected: "+it.code) }
+            response.error?.let { throw RestClientException("CCN query rejected: "+it.code+": "+it.message+"; "+it.details.joinToString("; ")) }
             all.addAll(response.features)
             if (!response.exceededTransferLimit) return all
             check(response.features.isNotEmpty()) { "Incomplete CCN pagination" }
