@@ -3,7 +3,7 @@
 
 **Université d'Ottawa — SEG 3502, automne 2026**  
 Professeur : Kalonji Kalala  
-Groupe 22 — Gregory (ThunderX500, 3004123) et Richard (AndSolofo, 3004321)  
+Groupe 22 — Darcy-Joël Kabura (ThunderX500, 3004123) et Andrianina Rakotobe (AndSolofo, 3004321)  
 Date : 13 décembre 2026
 
 ## 1. Résumé
