@@ -35,7 +35,10 @@ class ExternalAdaptersTests {
             val adapter=NccCatalogue(url,jdbc)
             val trail=adapter.getAllTrails().single()
             name=trail.name.value
+            assertEquals("Fixture path", trail.name.value)
             assertTrue(trail.permitsHiking)
+            assertEquals(2,adapter.geometry("Fixture path · NCC 123").single().size)
+            assertNotNull(adapter.getTrailByName(seg3x02.carhms.domain.trails.TrailName("Fixture path · NCC 123")))
             assertTrue(trail.route.lengthKm>0)
             assertEquals(listOf(listOf(listOf(45.5,-75.8),listOf(45.51,-75.81))),adapter.geometry(name))
         } finally { server.stop(0) }
@@ -44,10 +47,18 @@ class ExternalAdaptersTests {
         assertEquals(2,restored.geometry(name).single().size)
     }
 
+    @Test fun teammateWeatherCodesCoverRainSnowAndUnknown() {
+        val mapper=seg3x02.carhms.infrastructure.weather.WmoWeatherCodeMapper
+        assertEquals(Forecast.RAIN,mapper.toForecast(95))
+        assertEquals(Forecast.SNOW,mapper.toForecast(85))
+        assertEquals(Forecast.CLEAR,mapper.toForecast(0))
+        assertFailsWith<IllegalArgumentException>{mapper.toForecast(999)}
+    }
+
     @Test fun weatherParsesDailyResponseAndRejectsUnavailableProvider() {
         val server=HttpServer.create(InetSocketAddress("127.0.0.1",0),0)
         server.createContext("/forecast") { ex ->
-            val bytes="""{"daily":{"rain_sum":[3.0],"snowfall_sum":[0.0]}}""".toByteArray()
+            val bytes="""{"daily":{"weather_code":[95],"rain_sum":[0.0],"snowfall_sum":[0.0]}}""".toByteArray()
             ex.sendResponseHeaders(200,bytes.size.toLong())
             ex.responseBody.use { it.write(bytes) }
         }

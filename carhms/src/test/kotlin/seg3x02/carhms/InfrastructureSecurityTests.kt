@@ -58,6 +58,8 @@ class InfrastructureSecurityTests {
         mvc.perform(get("/api/hikes/open")).andExpect(status().isOk)
         mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk).andExpect(jsonPath("$.token").isNotEmpty)
         mvc.perform(get("/api/auth/me")).andExpect(status().isUnauthorized)
+        mvc.perform(get("/api/weather").param("name","Fixture").param("date","2026-12-12")).andExpect(status().isUnauthorized)
+        mvc.perform(get("/api/trails").param("name","Fixture")).andExpect(status().isUnauthorized)
         mvc.perform(get("/api/hikers/user@example.test")).andExpect(status().isUnauthorized)
         mvc.perform(post("/api/auth/login").param("email",admin).param("password","bad")).andExpect(status().isForbidden)
         mvc.perform(post("/api/auth/login").with(csrf()).param("email",admin).param("password","bad")).andExpect(status().isUnauthorized)

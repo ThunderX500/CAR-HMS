@@ -19,6 +19,7 @@ import java.time.*
 @Configuration
 class CommandWiring {
     @Bean fun trailApplicationService(api:CcnTrailApi)=TrailApplicationService(api)
+    @Bean fun trailForecastService(api:CcnTrailApi,weather:WeatherService)=seg3x02.carhms.domain.weather.TrailForecastService(api,weather)
     @Bean fun contractUseCases(hikers:HikerFacade,hikes:HikeEventsFacade,trails:TrailApplicationService,
         roles:AccountRoles,notifications:NotificationService,weather:WeatherService,clock:Clock)=
         ContractUseCases(hikers,hikes,trails,roles,notifications,weather,clock)
@@ -30,6 +31,7 @@ class HikeApplicationService(private val commands:ContractUseCases,private val h
     private val trails:TrailApplicationService,private val publicView:OpenHikeQueries,
     private val roles:AccountRoles,private val tx:CommandTransaction,private val clock:Clock,private val geometry:TrailGeometryService) {
     fun catalogue() = trails.getAllTrails()
+    fun trailByName(name:String)=trails.getTrailByName(name) ?: throw NoSuchElementException("Unknown trail")
     fun trailGeometry(name:String)=geometry.geometry(name)
     fun openGeometry(id:String)=tx.read { geometry.geometry(publicView.details(id).trail) }
     fun hikeGeometry(actor:String,id:String)=tx.read {

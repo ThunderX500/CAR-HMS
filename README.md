@@ -194,8 +194,8 @@ Le code `WALKY-DEMO-INVITE` est réservé à `newmember@example.test` et ne fonc
 
 ### Services externes et configuration
 
-- Catalogue : [CCN — Paths and Trails](https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1). Les segments géographiques réels sont filtrés selon la permission de randonnée et la difficulté connue. Si l'appel échoue, le dernier catalogue disponible est conservé en base; sans données déjà reçues, la création est indisponible, mais les randonnées stockées restent consultables.
-- Météo : Open-Meteo, configurable par `WALKY_WEATHER_URL`. Les échecs n'empêchent pas un rappel.
+- Catalogue : [CCN — Paths and Trails](https://services2.arcgis.com/WLyMuW006nKOfa5Z/arcgis/rest/services/NCC_Paths_and_Trails/FeatureServer/1). Les segments géographiques admissibles sont regroupés par nom de sentier via le mappage de la branche livrable3-API; l'accès, la saison et la difficulté doivent être connus. Les anciens identifiants de segment restent consultables. Si l'appel échoue, le dernier catalogue disponible est conservé en base; sans données déjà reçues, la création est indisponible, mais les randonnées stockées restent consultables.
+- Météo : client Open-Meteo de la branche livrable3-API (codes WMO et précipitations), configurable par `WALKY_WEATHER_URL`. Les échecs n'empêchent pas un rappel.
 - Courriel : SMTP avec Mailpit dans la configuration locale; pour envoyer à un fournisseur réel, configurer l'hôte, le port, l'identifiant, le mot de passe, TLS et l'adresse d'expédition. Les domaines example.test sont réservés aux tests.
 - Pour un déploiement réel, désactiver `WALKY_DEMO_ENABLED`, choisir des secrets uniques, utiliser HTTPS et `WALKY_SECURE_COOKIE=true`; configurer un vrai fournisseur SMTP. Les comptes et invitations de démo ne doivent pas être réutilisés.
 
@@ -213,3 +213,7 @@ Rapport : [Livrable 3](docs/livrable-3.md).
 ### Carte (bonus)
 
 À la création, sélectionner un segment CCN puis cliquer sur la carte pour choisir le rendez-vous. Les détails affichent le tracé CCN et le rendez-vous stocké. Leaflet utilise les tuiles OpenStreetMap; un accès Internet est nécessaire pour le fond cartographique.
+
+### API intégrées de la branche livrable3-API
+
+Les routes authentifiées `GET /api/trails?name=...` et `GET /api/weather?name=...&date=AAAA-MM-JJ` complètent le catalogue et les rappels. Le client CCN, le mappage de sentiers et le client Open-Meteo de l'équipe sont utilisés par les adaptateurs de production, sans perdre le cache persistant, la carte et la file SMTP. Les tests HTTP sont déterministes et n'appellent pas les fournisseurs publics.
