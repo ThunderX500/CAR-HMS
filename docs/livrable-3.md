@@ -4,7 +4,7 @@
 **Université d'Ottawa — SEG 3502, automne 2026**  
 Professeur : Kalonji Kalala  
 Groupe 22 — Gregory (ThunderX500, 3004123) et Richard (AndSolofo, 3004321)  
-Date : 12 décembre 2026
+Date : 13 décembre 2026
 
 ## 1. Résumé
 
@@ -12,12 +12,21 @@ Ce document présente aux évaluateurs l'intégration de Walky, de l'interface A
 
 ## 2. Équipe et rôles
 
-| Membre | Travaux du livrable 3 |
+| Membre | Contributions au livrable 3 |
 |---|---|
-| Gregory — ThunderX500 | Intégration de l'infrastructure, persistance, sécurité, API, interface Angular et déploiement, avec assistance de ChatGPT. |
-| Richard — AndSolofo | Contributions à confirmer par l'équipe; les sources de la branche `livrable3-API` (clients CCN et Open-Meteo, modèles de réponse et mappage) ont été intégrées au système. |
+| Gregory — ThunderX500 (3004123) | Intégration du système complet avec assistance de ChatGPT : persistance JDBC (dépôts, fabriques, schéma, transactions et événements), authentification et autorisation Spring Security, contrôleurs REST et orchestration des cas d'utilisation, interface Angular, planificateur de fermeture et de rappels, rapport d'utilisation, file de notifications persistante, Docker Compose et comptes de démonstration. Intégration de la fonctionnalité bonus (carte, tracés et point de rencontre), adaptation et intégration des API de Richard, tests d'intégration et GitHub Actions, rapport et README. |
+| Richard — AndSolofo (3004321) | Développement initial des ports météo et notification et adaptation des commandes et tests associés; développement du client CCN, des modèles de réponse ArcGIS, du mappage et des DTO des sentiers; développement du client Open-Meteo, du mappage des codes WMO, du service de prévisions et du contrôleur météo; développement du service SMTP et des sujets de notification. Réalisation complémentaire d'un prototype de contrôleur web générique et de son catalogue de commandes, des DTO de réponse, des commandes de session et de rapport, et de tests web sur la branche `livrable3-WebController`. |
 
-La répartition individuelle des heures et contributions n'a pas été confirmée; ce tableau doit être validé par les deux membres. Il ne présente pas d'attribution inventée.
+La répartition constatée dans le dépôt est organisée par spécialités : Richard a développé principalement les services externes et un prototype d'adaptateur web; Gregory a assuré, avec l'assistance déclarée de ChatGPT, la persistance, la sécurité, l'interface utilisateur, le déploiement et l'intégration finale. Les clients CCN et Open-Meteo de Richard et les sujets de notification sont utilisés dans la version intégrée. Son service SMTP synchrone est remplacé par la file persistante afin de préserver la résilience du système. Son prototype de contrôleur générique reste dans sa branche : la version livrée conserve les contrôleurs REST et les sessions Spring Security déjà intégrés et testés, sans exposer de seconde API concurrente.
+
+Les heures travaillées et les pourcentages individuels ne sont pas mesurés; le nombre de commits ne permet pas de les déduire de manière fiable. Les contributions ci-dessus reposent sur les travaux identifiables dans le dépôt, sans attribuer à un membre des tâches effectuées par l'autre ni assimiler l'assistance de l'IA à du travail manuel.
+
+**Principales traces de contribution**
+
+| Membre | Travaux et références |
+|---|---|
+| Richard | [Ports météo/notification](https://github.com/ThunderX500/CAR-HMS/commit/6420aacba8fb79f326eec2d981337eabc0ad5127), [client CCN](https://github.com/ThunderX500/CAR-HMS/commit/1052065ef65bb9184d0c20785315271574face1f), [Open-Meteo](https://github.com/ThunderX500/CAR-HMS/commit/c99e17078b2f8509620b91af23b3c7fc0df4bb47), [notifications](https://github.com/ThunderX500/CAR-HMS/commit/e99b21ec0d54413a6c933c5472e13ef279559871), [prototype WebController et tests](https://github.com/ThunderX500/CAR-HMS/commit/f5273d8ae272059da9b55a19c7a106b6161459ad). |
+| Gregory | [Persistance et sécurité — PR 8](https://github.com/ThunderX500/CAR-HMS/pull/8), [système complet — PR 9](https://github.com/ThunderX500/CAR-HMS/pull/9), [bonus carte — PR 10](https://github.com/ThunderX500/CAR-HMS/pull/10), [intégration des API — PR 11](https://github.com/ThunderX500/CAR-HMS/pull/11). |
 
 ## 3. Hypothèses et modifications
 
@@ -144,7 +153,7 @@ flowchart LR
 
 ## 6. Déclaration relative à l'IA générative
 
-ChatGPT (GPT-6.2, OpenAI) a été utilisé pour mettre en œuvre les adaptateurs JDBC, la sécurité, l'intégration des API (y compris la réconciliation de la contribution de la branche `livrable3-API`), l'interface Angular, les services externes, le planificateur, Docker Compose, les tests et le brouillon de documentation, y compris les maquettes et storyboards du livrable 3. Il lui a été demandé de respecter les règles métier et les contrats existants, de séparer l'infrastructure des règles du domaine et de vérifier les résultats. La vérification repose sur la compilation Kotlin/Angular, les contrats Cucumber, les tests d'intégration et le test de démarrage Docker. Les résultats du workflow doivent être consultés pour la version remise.
+ChatGPT (GPT-6.2, OpenAI) a été utilisé pour mettre en œuvre les adaptateurs JDBC, la sécurité, l'intégration des API (y compris la réconciliation de la contribution de la branche `livrable3-API`), l'interface Angular, les services externes, le planificateur, Docker Compose, les tests et le brouillon de documentation, y compris les maquettes et storyboards du livrable 3. Il lui a été demandé de respecter les règles métier et les contrats existants, de séparer l'infrastructure des règles du domaine et de vérifier les résultats. La vérification repose sur la compilation Kotlin/Angular, les contrats Cucumber, les tests d'intégration et le test de démarrage Docker. La dernière vérification du code intégré est détaillée ci-dessous. L'aide apportée par ChatGPT est déclarée pour les travaux concernés; l'utilisation éventuelle d'autres outils par un membre n'est pas déduite de l'historique Git.
 
 ## 7. Démonstration
 
@@ -172,3 +181,9 @@ La procédure de démarrage et les comptes sont dans le [README](../README.md). 
 ## 10. Intégration des API de la branche livrable3-API
 
 La contribution existante de l'équipe est utilisée directement : `CcnQueryResponse`, `CcnTrailRestClient`, `CcnTrailFeatureMapper`, `OpenMeteoForecastResponse`, `OpenMeteoWeatherService`, `WmoWeatherCodeMapper`, `TrailForecastService` et les libellés `NotificationSubjects`. Les clients sont bornés par des délais réseau. Le client CCN récupère toutes les pages et le cache JDBC conserve les données typées. Le service météo combine les codes WMO et les précipitations, et conserve la simulation de panne du système existant. Les notifications utilisent toujours la file transactionnelle persistante, avec les sujets fournis par la branche API. Les contrôleurs ne créent pas de second service concurrent; les routes de catalogue et prévisions sont protégées par la session. La signature du contrat de création, la sélection de rendez-vous et le modèle de persistance restent inchangés. Les tests HTTP simulés vérifient le comportement des adaptateurs; ils ne garantissent pas la disponibilité des fournisseurs en direct.
+
+## 11. Vérification du système intégré
+
+La [vérification GitHub Actions de l'intégration des API](https://github.com/ThunderX500/CAR-HMS/actions/runs/49064694266) a réussi : **87 tests exécutés, 0 échec, 0 ignoré**, compilation Angular réussie, configuration Docker Compose valide et démarrage du système avec PostgreSQL réussi. La version de code vérifiée a été fusionnée dans `main` par la [PR 11](https://github.com/ThunderX500/CAR-HMS/pull/11). Les tests couvrent les contrats existants, les coordonnées de rendez-vous, la persistance, la sécurité, l'inscription et la promotion de la liste d'attente, les rappels malgré une panne météo et les réponses HTTP simulées des fournisseurs.
+
+Cette vérification automatisée n'est pas la vidéo de démonstration et ne constitue pas une vérification indépendante de la disponibilité actuelle des services publics CCN, Open-Meteo et OpenStreetMap. Le lien de la vidéo réelle doit être ajouté à la section 7 avant la remise.

@@ -217,3 +217,7 @@ Rapport : [Livrable 3](docs/livrable-3.md).
 ### API intégrées de la branche livrable3-API
 
 Les routes authentifiées `GET /api/trails?name=...` et `GET /api/weather?name=...&date=AAAA-MM-JJ` complètent le catalogue et les rappels. Le client CCN, le mappage de sentiers et le client Open-Meteo de l'équipe sont utilisés par les adaptateurs de production, sans perdre le cache persistant, la carte et la file SMTP. Les tests HTTP sont déterministes et n'appellent pas les fournisseurs publics.
+
+### État de vérification du livrable 3
+
+L'intégration des API de la branche `livrable3-API` est fusionnée dans `main`. La [vérification GitHub Actions](https://github.com/ThunderX500/CAR-HMS/actions/runs/49064694266) a réussi (87 tests, aucun échec ni test ignoré; compilation Angular et démarrage Docker/PostgreSQL réussis). La [description des contributions individuelles](docs/livrable-3.md#2-équipe-et-rôles) identifie les travaux de chaque membre et le prototype web distinct. La vidéo de démonstration reste à enregistrer et à ajouter au rapport.
