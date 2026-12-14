@@ -28,7 +28,6 @@ data class CcnAttributes(
     @JsonProperty("OBJECTID") val objectId: Int? = null,
     @JsonProperty("TRAIL_NAME") val trailName: String? = null,
     @JsonProperty("TRAIL_NAME_FR") val trailNameFr: String? = null,
-    @JsonProperty("NCC_PRIVATE") val privateTrail: String? = null,
     @JsonProperty("TRAIL_TYPE") val trailType: Int? = null,
     @JsonProperty("SURFACE") val surface: String? = null,
     @JsonProperty("PARKING") val parking: String? = null,
@@ -44,7 +43,7 @@ data class CcnAttributes(
         val OUT_FIELDS = listOf(
             "OBJECTID",
             "TRAIL_NAME",
-            "NCC_PRIVATE",
+            "TRAIL_NAME_FR",
             "TRAIL_TYPE",
             "SURFACE",
             "PARKING",
